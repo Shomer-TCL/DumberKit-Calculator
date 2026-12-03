@@ -1,1 +1,1 @@
-Calculator, unit and currency converter for keypad phones
+Calculator and unit converter for keypad phones

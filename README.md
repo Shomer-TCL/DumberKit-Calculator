@@ -1,3 +1,14 @@
+> **Shomer copy for the TCL Flip 2.** This is a copy of [DumberKit: Calculator](https://github.com/lbockaj/DumberKit-Calculator)
+> by lbockaj (built on [Fossify Calculator](https://github.com/FossifyOrg/Calculator)), adapted for the TCL Flip 2
+> (no touch, no Menu key). The licence is unchanged (GPL-3.0, see LICENSE). Changes in this copy:
+> - App id `com.shomer.calculator` (debug builds `.debug`), so it installs beside the original.
+> - The left soft key opens the menu wherever the Menu key did (calculator, unit converter).
+> - The currency converter tab is removed, and with it the INTERNET permission and the network security config.
+>   The text below is the original's and still describes it.
+> - ←/→ switch the tabs going round (once per press); on the converter and settings tabs OK acts on release, a held OK
+>   does not also click, and ↑/↓ move one row at a time (the About page scrolls about 60 dp per press).
+> - No new number-key shortcuts.
+
 # DumberKit: Calculator
 <img alt="Logo" src="graphics/icon.png" width="120" />
 

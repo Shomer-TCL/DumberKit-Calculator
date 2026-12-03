@@ -3,10 +3,12 @@ package org.fossify.math.activities
 import android.graphics.Typeface
 import android.os.Bundle
 import android.view.Gravity
+import android.view.KeyEvent
 import android.widget.LinearLayout
 import org.fossify.math.BuildConfig
 import org.fossify.math.R
 import org.fossify.math.databinding.ActivityDpadAboutBinding
+import org.fossify.math.dpad.pageStep
 import org.fossify.math.helpers.dpadCompactTopBar
 import org.fossify.commons.extensions.baseConfig
 import org.fossify.commons.extensions.getAppIconColors
@@ -47,17 +49,6 @@ class DpadAboutActivity : SimpleActivity() {
             R.string.dpad_key_star_hold to R.string.dpad_key_converter_star_hold_action,
             R.string.dpad_key_back to R.string.dpad_key_converter_back_action,
             R.string.dpad_key_back_hold to R.string.dpad_key_converter_back_hold_action
-        ),
-        R.string.dpad_currency_converter to listOf(
-            R.string.dpad_key_digits to R.string.dpad_key_currency_digits_action,
-            R.string.dpad_key_pound to R.string.dpad_key_calc_pound_action,
-            R.string.dpad_key_up_down to R.string.dpad_key_currency_up_down_action,
-            R.string.dpad_key_ok to R.string.dpad_key_currency_ok_action,
-            R.string.dpad_key_star to R.string.dpad_key_currency_star_action,
-            R.string.dpad_key_back to R.string.dpad_key_currency_back_action,
-            R.string.dpad_key_back_hold to R.string.dpad_key_converter_back_hold_action,
-            R.string.dpad_key_menu to R.string.dpad_key_currency_menu_action,
-            R.string.dpad_key_rates to R.string.dpad_key_currency_rates_action
         )
     )
 
@@ -83,6 +74,11 @@ class DpadAboutActivity : SimpleActivity() {
         updateTextColors(binding.aboutHolder)
         listOf(binding.aboutShortcutsLabel, binding.aboutLicenseLabel).forEach { it.setTextColor(getProperPrimaryColor()) }
         binding.aboutNestedScrollview.requestFocus()
+    }
+
+    /** ↑/↓ scroll the page one fixed step (about 60 dp) at a time. */
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        return binding.aboutNestedScrollview.pageStep(event) || super.dispatchKeyEvent(event)
     }
 
     private fun addShortcuts() {

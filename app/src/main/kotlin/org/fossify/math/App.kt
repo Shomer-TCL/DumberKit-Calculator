@@ -174,7 +174,7 @@ class App : FossifyApp() {
     }
 
     /**
-     * Commons looks the launcher entries up by the app id (com.dumberkit.calculator.activities.SplashActivity.Red…),
+     * Commons looks the launcher entries up by the app id (com.shomer.calculator.activities.SplashActivity.Red…),
      * they were named after the code package before, so picking another icon color failed. After the rename an
      * update starts with the default entry enabled: switch once to the color the user had picked.
      */

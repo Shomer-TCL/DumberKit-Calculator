@@ -85,14 +85,6 @@ class ConverterView @JvmOverloads constructor(
         updateColors()
     }
 
-    /** New rates of the same currencies: the picked units and the typed value stay, the result is computed again. */
-    fun replaceConverter(converter: Converter) {
-        val top = converter.units.firstOrNull { it.key == topUnit?.key } ?: converter.defaultTopUnit
-        val bottom = converter.units.firstOrNull { it.key == bottomUnit?.key } ?: converter.defaultBottomUnit
-        this.converter = converter
-        updateUnits(top, bottom)
-    }
-
     fun setConverter(converter: Converter) {
         this.converter = converter
         topUnit = converter.defaultTopUnit

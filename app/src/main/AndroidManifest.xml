@@ -3,9 +3,6 @@
     xmlns:tools="http://schemas.android.com/tools"
     android:installLocation="auto">
 
-    <!-- only to download the ECB's currency rates in the currency tab (helpers/CurrencyRates.kt), nothing else -->
-    <uses-permission android:name="android.permission.INTERNET" />
-
     <uses-permission
         android:name="android.permission.USE_BIOMETRIC"
         tools:node="remove" />
@@ -23,7 +20,6 @@
     <application
         android:name="org.fossify.math.App"
         android:enableOnBackInvokedCallback="false"
-        android:networkSecurityConfig="@xml/network_security_config"
         tools:targetApi="33"
         android:allowBackup="true"
         android:appCategory="productivity"
@@ -82,7 +78,7 @@
 
 
         <activity-alias
-            android:name="com.dumberkit.calculator.activities.SplashActivity.Red"
+            android:name="com.shomer.calculator.activities.SplashActivity.Red"
             android:enabled="false"
             android:exported="true"
             android:icon="@mipmap/ic_launcher_red"
@@ -96,7 +92,7 @@
         </activity-alias>
 
         <activity-alias
-            android:name="com.dumberkit.calculator.activities.SplashActivity.Pink"
+            android:name="com.shomer.calculator.activities.SplashActivity.Pink"
             android:enabled="false"
             android:exported="true"
             android:icon="@mipmap/ic_launcher_pink"
@@ -110,7 +106,7 @@
         </activity-alias>
 
         <activity-alias
-            android:name="com.dumberkit.calculator.activities.SplashActivity.Purple"
+            android:name="com.shomer.calculator.activities.SplashActivity.Purple"
             android:enabled="false"
             android:exported="true"
             android:icon="@mipmap/ic_launcher_purple"
@@ -124,7 +120,7 @@
         </activity-alias>
 
         <activity-alias
-            android:name="com.dumberkit.calculator.activities.SplashActivity.Deep_purple"
+            android:name="com.shomer.calculator.activities.SplashActivity.Deep_purple"
             android:enabled="false"
             android:exported="true"
             android:icon="@mipmap/ic_launcher_deep_purple"
@@ -138,7 +134,7 @@
         </activity-alias>
 
         <activity-alias
-            android:name="com.dumberkit.calculator.activities.SplashActivity.Indigo"
+            android:name="com.shomer.calculator.activities.SplashActivity.Indigo"
             android:enabled="false"
             android:exported="true"
             android:icon="@mipmap/ic_launcher_indigo"
@@ -152,7 +148,7 @@
         </activity-alias>
 
         <activity-alias
-            android:name="com.dumberkit.calculator.activities.SplashActivity.Blue"
+            android:name="com.shomer.calculator.activities.SplashActivity.Blue"
             android:enabled="true"
             android:exported="true"
             android:icon="@mipmap/ic_launcher_blue"
@@ -166,7 +162,7 @@
         </activity-alias>
 
         <activity-alias
-            android:name="com.dumberkit.calculator.activities.SplashActivity.Light_blue"
+            android:name="com.shomer.calculator.activities.SplashActivity.Light_blue"
             android:enabled="false"
             android:exported="true"
             android:icon="@mipmap/ic_launcher_light_blue"
@@ -180,7 +176,7 @@
         </activity-alias>
 
         <activity-alias
-            android:name="com.dumberkit.calculator.activities.SplashActivity.Cyan"
+            android:name="com.shomer.calculator.activities.SplashActivity.Cyan"
             android:enabled="false"
             android:exported="true"
             android:icon="@mipmap/ic_launcher_cyan"
@@ -194,7 +190,7 @@
         </activity-alias>
 
         <activity-alias
-            android:name="com.dumberkit.calculator.activities.SplashActivity.Teal"
+            android:name="com.shomer.calculator.activities.SplashActivity.Teal"
             android:enabled="false"
             android:exported="true"
             android:icon="@mipmap/ic_launcher_teal"
@@ -208,7 +204,7 @@
         </activity-alias>
 
         <activity-alias
-            android:name="com.dumberkit.calculator.activities.SplashActivity.Green"
+            android:name="com.shomer.calculator.activities.SplashActivity.Green"
             android:enabled="false"
             android:exported="true"
             android:icon="@mipmap/ic_launcher"
@@ -222,7 +218,7 @@
         </activity-alias>
 
         <activity-alias
-            android:name="com.dumberkit.calculator.activities.SplashActivity.Light_green"
+            android:name="com.shomer.calculator.activities.SplashActivity.Light_green"
             android:enabled="false"
             android:exported="true"
             android:icon="@mipmap/ic_launcher_light_green"
@@ -236,7 +232,7 @@
         </activity-alias>
 
         <activity-alias
-            android:name="com.dumberkit.calculator.activities.SplashActivity.Lime"
+            android:name="com.shomer.calculator.activities.SplashActivity.Lime"
             android:enabled="false"
             android:exported="true"
             android:icon="@mipmap/ic_launcher_lime"
@@ -250,7 +246,7 @@
         </activity-alias>
 
         <activity-alias
-            android:name="com.dumberkit.calculator.activities.SplashActivity.Yellow"
+            android:name="com.shomer.calculator.activities.SplashActivity.Yellow"
             android:enabled="false"
             android:exported="true"
             android:icon="@mipmap/ic_launcher_yellow"
@@ -264,7 +260,7 @@
         </activity-alias>
 
         <activity-alias
-            android:name="com.dumberkit.calculator.activities.SplashActivity.Amber"
+            android:name="com.shomer.calculator.activities.SplashActivity.Amber"
             android:enabled="false"
             android:exported="true"
             android:icon="@mipmap/ic_launcher_amber"
@@ -278,7 +274,7 @@
         </activity-alias>
 
         <activity-alias
-            android:name="com.dumberkit.calculator.activities.SplashActivity.Orange"
+            android:name="com.shomer.calculator.activities.SplashActivity.Orange"
             android:enabled="false"
             android:exported="true"
             android:icon="@mipmap/ic_launcher_orange"
@@ -291,7 +287,7 @@
         </activity-alias>
 
         <activity-alias
-            android:name="com.dumberkit.calculator.activities.SplashActivity.Deep_orange"
+            android:name="com.shomer.calculator.activities.SplashActivity.Deep_orange"
             android:enabled="false"
             android:exported="true"
             android:icon="@mipmap/ic_launcher_deep_orange"
@@ -305,7 +301,7 @@
         </activity-alias>
 
         <activity-alias
-            android:name="com.dumberkit.calculator.activities.SplashActivity.Brown"
+            android:name="com.shomer.calculator.activities.SplashActivity.Brown"
             android:enabled="false"
             android:exported="true"
             android:icon="@mipmap/ic_launcher_brown"
@@ -319,7 +315,7 @@
         </activity-alias>
 
         <activity-alias
-            android:name="com.dumberkit.calculator.activities.SplashActivity.Blue_grey"
+            android:name="com.shomer.calculator.activities.SplashActivity.Blue_grey"
             android:enabled="false"
             android:exported="true"
             android:icon="@mipmap/ic_launcher_blue_grey"
@@ -333,7 +329,7 @@
         </activity-alias>
 
         <activity-alias
-            android:name="com.dumberkit.calculator.activities.SplashActivity.Grey_black"
+            android:name="com.shomer.calculator.activities.SplashActivity.Grey_black"
             android:enabled="false"
             android:exported="true"
             android:icon="@mipmap/ic_launcher_grey_black"

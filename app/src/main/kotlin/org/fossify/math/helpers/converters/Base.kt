@@ -47,7 +47,7 @@ interface Converter {
 
         fun withValue(value: BigDecimal) = ValueWithUnit(value, this)
 
-        /** Units with names that aren't app texts (currencies) override these two. */
+        /** A unit whose name isn't an app text could override these two. */
         open fun displayName(context: Context): String = context.getString(nameResId)
 
         open fun displaySymbol(context: Context): String = context.getString(symbolResId)

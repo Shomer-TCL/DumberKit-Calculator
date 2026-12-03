@@ -25,7 +25,8 @@ import org.fossify.math.views.ConverterView
 /**
  * One kind of units. Digits and '#' (decimal point) type the value of the focused row, the other one is computed. ↑/↓
  * pick a unit row, ←/→ change its unit, OK lists all units, '*' swaps the units, hold '*' makes a temperature
- * negative, Back deletes (and closes when nothing is typed), hold Back clears.
+ * negative, Back deletes (and closes when nothing is typed), hold Back clears. The left soft key (or Menu) opens the
+ * menu.
  */
 class UnitConverterActivity : SimpleActivity(), ConverterView.OnUnitChangedListener {
     companion object {
@@ -183,7 +184,8 @@ class UnitConverterActivity : SimpleActivity(), ConverterView.OnUnitChangedListe
                 if (isUp) converterView.openUnitList(isTopRowFocused)
             }
 
-            KeyEvent.KEYCODE_MENU -> if (isUp) showMenu()
+            // the Flip 2 has no Menu key, the left soft key opens the menu instead
+            KeyEvent.KEYCODE_MENU, KeyEvent.KEYCODE_SOFT_LEFT -> if (isUp) showMenu()
 
             else -> return super.dispatchKeyEvent(event)
         }

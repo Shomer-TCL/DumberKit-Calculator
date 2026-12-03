@@ -47,17 +47,21 @@ import org.fossify.math.helpers.dpadCompactTopBar
 import org.fossify.math.helpers.getDecimalSeparator
 import org.fossify.math.helpers.dpadPopupMenu
 import org.fossify.math.models.History
-import org.fossify.math.pages.CurrencyPage
+import org.fossify.math.dpad.OkHold
+import org.fossify.math.dpad.enclosingPage
+import org.fossify.math.dpad.pageStep
+import org.fossify.math.dpad.wrapIndex
 import org.fossify.math.pages.SettingsPage
 import org.fossify.math.pages.UnitTypesPage
 
 /**
- * Four tabs like in DumberKit Contacts, ←/→ switch them: the calculator, the unit converter, the currency converter
- * and the settings.
+ * Three tabs like in DumberKit Contacts, ←/→ switch them (going round): the calculator, the unit converter and the
+ * settings.
  *
  * The calculator is typed on the keypad like Calc-U-Later: digits directly, '*' an operator (each further press the
  * next one: + − × ÷), '#' the decimal point, OK the result, Back deletes. Hold '*' for %, ^, √, parentheses and ±.
- * ↑/↓ go through the history. In the other tabs Back returns to the calculator.
+ * ↑/↓ go through the history. The left soft key (or Menu) opens the menu. In the other tabs Back returns to the
+ * calculator.
  */
 class MainActivity : SimpleActivity() {
     private val binding by viewBinding(ActivityMainBinding::inflate)
@@ -66,8 +70,8 @@ class MainActivity : SimpleActivity() {
     private lateinit var expressionAutofit: AutofitHelper
     private lateinit var unitTypesPage: UnitTypesPage
     private lateinit var settingsPage: SettingsPage
-    private lateinit var currencyPage: CurrencyPage
     private var currentTab = TAB_CALCULATOR
+    private val okHold = OkHold()
 
     /** Error shown in place of the preview after OK, until the next key. */
     private var errorMessage: String? = null
@@ -87,15 +91,8 @@ class MainActivity : SimpleActivity() {
         setupEdgeToEdge(moveBottomSystem = listOf(binding.mainTabsHolder))
         unitTypesPage = UnitTypesPage(this, binding.unitTypesPage)
         settingsPage = SettingsPage(this, binding.settingsPage)
-        currencyPage = CurrencyPage(
-            activity = this,
-            binding = binding.currencyPage,
-            menuAnchor = binding.mainToolbar,
-            onLeave = { showTab(TAB_CALCULATOR) },
-            onUseInCalculator = { useInCalculator(CalculatorInput.toExpressionText(it)) }
-        )
         setupTabs()
-        showTab(savedInstanceState?.getInt(CURRENT_TAB) ?: TAB_CALCULATOR)
+        showTab((savedInstanceState?.getInt(CURRENT_TAB) ?: TAB_CALCULATOR).coerceIn(TAB_ICONS.indices))
 
         if (savedInstanceState == null) {
             // a fresh start: the history and the calculation of the last time are gone (also when Android closed
@@ -135,7 +132,6 @@ class MainActivity : SimpleActivity() {
         historyAdapter.notifyItemRangeChanged(0, historyAdapter.itemCount)
         unitTypesPage.refresh()
         settingsPage.refresh()
-        currencyPage.refresh()
         setupTabColors()
         focusCurrentTab()
 
@@ -217,7 +213,6 @@ class MainActivity : SimpleActivity() {
         currentTab = tab
         binding.mainHolder.beVisibleIf(tab == TAB_CALCULATOR)
         binding.unitTypesPage.root.beVisibleIf(tab == TAB_CONVERTER)
-        binding.currencyPage.root.beVisibleIf(tab == TAB_CURRENCY)
         binding.settingsPage.root.beVisibleIf(tab == TAB_SETTINGS)
         binding.mainToolbar.setTitle(TAB_TITLES[tab])
         binding.mainTabsHolder.getTabAt(tab)?.takeIf { !it.isSelected }?.select()
@@ -227,19 +222,15 @@ class MainActivity : SimpleActivity() {
         focusCurrentTab()
     }
 
-    /** ←/→: the tab next to this one (no going round, like in Contacts). */
+    /** ←/→: the tab next to this one, from the last back to the first and the other way. */
     private fun switchTab(delta: Int) {
-        val target = currentTab + delta
-        if (target in TAB_ICONS.indices) {
-            showTab(target)
-        }
+        showTab(wrapIndex(currentTab, delta, TAB_ICONS.size))
     }
 
     private fun focusCurrentTab() {
         binding.root.post {
             when (currentTab) {
                 TAB_CONVERTER -> unitTypesPage.focus()
-                TAB_CURRENCY -> currencyPage.onShown()
                 TAB_SETTINGS -> settingsPage.focus()
                 // the calculator takes all keys itself, nothing on it is focused
                 else -> currentFocus?.clearFocus()
@@ -247,9 +238,13 @@ class MainActivity : SimpleActivity() {
         }
     }
 
-    /** Keys of the converter and settings tabs: their rows move with ↑/↓ and open with OK as usual. */
+    /**
+     * Keys of the converter and settings tabs: OK opens a row on release (held: the row's long-click, none so far, and
+     * the release does nothing), ↑/↓ go one row at a time and scroll the page where no row is near.
+     */
     private fun dispatchOtherTabKey(event: KeyEvent): Boolean {
-        if (currentTab == TAB_CURRENCY && currencyPage.onKey(event)) {
+        val focused = currentFocus
+        if (okHold.handle(event, focused) || focused?.enclosingPage()?.pageStep(event) == true) {
             return true
         }
         val isUp = event.action == KeyEvent.ACTION_UP && !event.isCanceled
@@ -259,7 +254,8 @@ class MainActivity : SimpleActivity() {
                 true
             }
 
-            KeyEvent.KEYCODE_MENU -> true
+            // no menu on these tabs (as before), the left soft key does the same as Menu
+            KeyEvent.KEYCODE_MENU, KeyEvent.KEYCODE_SOFT_LEFT -> true
             else -> super.dispatchKeyEvent(event)
         }
     }
@@ -342,7 +338,8 @@ class MainActivity : SimpleActivity() {
             KeyEvent.KEYCODE_DPAD_UP -> if (isDown) moveInHistory(-1)
             KeyEvent.KEYCODE_DPAD_DOWN -> if (isDown) moveInHistory(1)
 
-            KeyEvent.KEYCODE_MENU -> if (isUp) showMenu()
+            // the Flip 2 has no Menu key, the left soft key opens the menu instead
+            KeyEvent.KEYCODE_MENU, KeyEvent.KEYCODE_SOFT_LEFT -> if (isUp) showMenu()
 
             // a hardware keyboard (emulator)
             KeyEvent.KEYCODE_PLUS, KeyEvent.KEYCODE_NUMPAD_ADD -> if (isFirstDown) edit { input.typeOperator(ExpressionEvaluator.PLUS) }
@@ -576,19 +573,16 @@ class MainActivity : SimpleActivity() {
         const val EXTRA_VALUE = "dpad_value"
         private const val TAB_CALCULATOR = 0
         private const val TAB_CONVERTER = 1
-        private const val TAB_CURRENCY = 2
-        private const val TAB_SETTINGS = 3
+        private const val TAB_SETTINGS = 2
         private const val CURRENT_TAB = "current_tab"
         private val TAB_ICONS = listOf(
             R.drawable.ic_calculator_vector,
             R.drawable.ic_square_foot_vector,
-            R.drawable.ic_currency_vector,
             org.fossify.commons.R.drawable.ic_settings_cog_vector
         )
         private val TAB_TITLES = listOf(
             R.string.app_launcher_name,
             R.string.unit_converter,
-            R.string.dpad_currency_converter,
             org.fossify.commons.R.string.settings
         )
 
