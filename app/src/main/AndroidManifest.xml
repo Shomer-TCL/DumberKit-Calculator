@@ -43,12 +43,7 @@
 
 
 
-        <activity
-            android:name="org.fossify.math.activities.DpadAboutActivity"
-            android:exported="false"
-            android:parentActivityName="org.fossify.math.activities.MainActivity" />
-
-        <!-- Commons' own screens, never opened here (the app has its own About): left out to keep the app smaller -->
+        <!-- Commons' own screens, never opened here: left out to keep the app smaller -->
         <activity
             android:name="org.fossify.commons.activities.AboutActivity"
             tools:node="remove" />
