@@ -39,6 +39,9 @@ import org.fossify.math.views.SymbolPalette
 import org.fossify.math.extensions.calculatorDB
 import org.fossify.math.extensions.config
 import org.fossify.math.helpers.CalculatorInput
+import org.fossify.math.helpers.CalculatorKeyPress
+import org.fossify.math.helpers.CalculatorKeyPress.Result
+import org.fossify.math.helpers.historyTarget
 import org.fossify.math.helpers.ExpressionDisplay
 import org.fossify.math.helpers.ExpressionEvaluator
 import org.fossify.math.helpers.ExpressionEvaluator.EvaluationException
@@ -79,9 +82,9 @@ class MainActivity : SimpleActivity() {
     /** What was typed before ↑ started going through the history, back on ↓ past the newest entry. */
     private var draftBeforeHistory: CalculatorInput? = null
 
-    // a long press of '*' or Back does something else than a short one, so both act on key up
-    private var starHeld = false
-    private var backHeld = false
+    // Track each physical press so a held or canceled key never also performs the tap.
+    private val starPress = CalculatorKeyPress()
+    private val backPress = CalculatorKeyPress()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -271,7 +274,8 @@ class MainActivity : SimpleActivity() {
         val isDown = event.action == KeyEvent.ACTION_DOWN
         val isFirstDown = isDown && event.repeatCount == 0
         // popups and dialogs open on key up: one opened on key down would get the key up and stop reacting to keys
-        val isUp = event.action == KeyEvent.ACTION_UP && !event.isCanceled
+        val isRelease = event.action == KeyEvent.ACTION_UP
+        val isUp = isRelease && !event.isCanceled
 
         if (binding.symbolPalette.isShowing) {
             return binding.symbolPalette.onKey(event)
@@ -300,29 +304,21 @@ class MainActivity : SimpleActivity() {
                 if (isFirstDown) edit { input.decimalPoint() }
             }
 
-            KeyEvent.KEYCODE_STAR -> when {
-                isFirstDown -> starHeld = false
-                // the palette shows up while '*' is still held (it ignores that press letting go)
-                isDown && !starHeld -> {
-                    starHeld = true
-                    showMoreFunctions()
-                }
-                isUp && !starHeld -> edit { input.rotateOperator() }
+            KeyEvent.KEYCODE_STAR -> when (starPress.accept(isDown, isRelease, event.repeatCount, event.isCanceled)) {
+                // The palette appears while '*' is held and ignores the corresponding release.
+                Result.HOLD -> showMoreFunctions()
+                Result.TAP -> edit { input.rotateOperator() }
+                Result.NONE -> Unit
             }
 
-            KeyEvent.KEYCODE_BACK -> when {
-                isFirstDown -> backHeld = false
-                isDown && !backHeld -> {
-                    backHeld = true
-                    edit { input.clear() }
+            KeyEvent.KEYCODE_BACK -> when (backPress.accept(isDown, isRelease, event.repeatCount, event.isCanceled)) {
+                Result.HOLD -> edit { input.clear() }
+                Result.TAP -> if (input.isEmpty && draftBeforeHistory == null) {
+                    finish()
+                } else {
+                    edit { input.backspace() }
                 }
-                isUp && !backHeld -> {
-                    if (input.isEmpty && draftBeforeHistory == null) {
-                        finish()
-                    } else {
-                        edit { input.backspace() }
-                    }
-                }
+                Result.NONE -> Unit
             }
 
             KeyEvent.KEYCODE_DEL -> {
@@ -407,21 +403,10 @@ class MainActivity : SimpleActivity() {
 
     /** ↑ older, ↓ newer: the entry's calculation is put in to be changed or computed again with OK. */
     private fun moveInHistory(step: Int) {
-        val count = historyAdapter.itemCount
-        if (count == 0) {
-            return
-        }
-
-        val current = historyAdapter.selectedPosition
-        val target = when {
-            current == RecyclerView.NO_POSITION && step < 0 -> count - 1
-            current == RecyclerView.NO_POSITION -> return
-            else -> current + step
-        }
+        val target = historyTarget(historyAdapter.itemCount, historyAdapter.selectedPosition, step) ?: return
 
         when {
-            target < 0 -> return
-            target >= count -> {
+            target == RecyclerView.NO_POSITION -> {
                 // past the newest one: back to what was typed before
                 input = draftBeforeHistory ?: CalculatorInput()
                 draftBeforeHistory = null

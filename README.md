@@ -4,7 +4,6 @@
 > - App id `com.shomer.calculator` (debug builds `.debug`), so it installs beside the original.
 > - The left soft key opens the menu wherever the Menu key did (calculator, unit converter).
 > - The currency converter tab is removed, and with it the INTERNET permission and the network security config.
->   The text below is the original's and still describes it.
 > - ←/→ switch the tabs going round (once per press); on the converter and settings tabs OK acts on release, a held OK
 >   does not also click, and ↑/↓ move one row at a time (the About page scrolls about 60 dp per press).
 > - No new number-key shortcuts.
@@ -20,23 +19,13 @@ under the screen. DumberKit: Calculator throws the button grid away: you type th
 keypad, the way [Calc-U-Later](https://github.com/kouta-kun/Calc-U-Later) does it, and press OK for the result.
 
 It's built on [Fossify Calculator](https://github.com/FossifyOrg/Calculator), so it keeps its themes, its history and
-its unit converter, reworked to fit a 480×640 screen and to work with the keys alone, and adds a currency converter
-with the European Central Bank's rates. Touch is switched off inside the app, so nothing gets pressed by accident in
-your pocket.
-
-<div align="center">
-<img alt="Typing a calculation" src="fastlane/metadata/android/en-US/images/phoneScreenshots/1.png" width="19%">
-<img alt="Symbol palette" src="fastlane/metadata/android/en-US/images/phoneScreenshots/2.png" width="19%">
-<img alt="Going through the history" src="fastlane/metadata/android/en-US/images/phoneScreenshots/3.png" width="19%">
-<img alt="Calculator menu" src="fastlane/metadata/android/en-US/images/phoneScreenshots/4.png" width="19%">
-<img alt="Unit converter" src="fastlane/metadata/android/en-US/images/phoneScreenshots/5.png" width="19%">
-</div>
+its unit converter, adapted for the Flip 2's small display and physical keys. Touch is off by default so nothing gets
+pressed by accident in your pocket.
 
 ## Using it with the keys
 
-The app has four tabs – **Calculator**, **Unit converter**, **Currency converter** and **Settings** – shown as icons
-at the bottom. **← / →**
-switch between them, and **Back** in the converter, currency or settings tab takes you back to the calculator.
+The three tabs are **Calculator**, **Unit converter**, and **Settings**. **← / →** switches tabs, and
+**Back** in the converter or settings tab takes you back to the calculator.
 
 ### Calculator
 
@@ -101,40 +90,6 @@ both directions.
 
 *Use in the calculator* takes the converted value over to the calculator tab, ready to compute with.
 
-<div align="center">
-<img alt="Converting kilometers to miles" src="fastlane/metadata/android/en-US/images/phoneScreenshots/6.png" width="19%">
-<img alt="List of units" src="fastlane/metadata/android/en-US/images/phoneScreenshots/7.png" width="19%">
-<img alt="Converter menu" src="fastlane/metadata/android/en-US/images/phoneScreenshots/8.png" width="19%">
-<img alt="Settings" src="fastlane/metadata/android/en-US/images/phoneScreenshots/9.png" width="19%">
-<img alt="About" src="fastlane/metadata/android/en-US/images/phoneScreenshots/10.png" width="19%">
-</div>
-
-### Currency converter
-
-The same two rows as the unit converter, with about 30 currencies (euro, dollar, pound, franc, koruna, złoty, forint,
-yen…) at the reference rates of the European Central Bank. The ECB publishes them once per working day, around
-16:00 CET.
-
-| Key | What it does |
-| --- | --- |
-| **↑ / ↓** | Select the upper or lower currency |
-| **0–9**, **#** | Type the amount of the selected row, the other one is converted |
-| **OK** | The list of all currencies for the selected row |
-| **\*** | Swap the two currencies |
-| **Back** | Delete the last digit; with nothing typed it goes back to the calculator |
-| **Hold Back** | Clear the amount |
-| **Menu** | Swap, update the rates, use the result in the calculator, clear |
-
-The rates are downloaded when you open the tab, if there's an internet connection and the ones on the phone are a few
-hours old; nothing runs in the background. Without internet the converter keeps working with the last rates, and a
-copy that comes with the app covers the very first start. The line under the converter shows when the rates were
-last downloaded.
-
-<div align="center">
-<img alt="Converting euros to US dollars" src="fastlane/metadata/android/en-US/images/phoneScreenshots/11.png" width="19%">
-<img alt="List of currencies" src="fastlane/metadata/android/en-US/images/phoneScreenshots/12.png" width="19%">
-</div>
-
 ### Settings and colors
 
 Every option in *Settings* is a row you can reach with the arrows. Screens where changes need confirming, like the
@@ -145,7 +100,7 @@ colors, end with **Cancel** / **Save** rows instead of icons in the top bar.
   back.
 - **App icon** – blue by default, any other color can be picked; switching the theme doesn't change it.
 - **Allow touch input** – off by default. Turn it on if you'd like to use the touchscreen in the app too.
-- **Show key hints** – the short line of key hints at the bottom of the unit and currency converters.
+- **Show key hints** – the short line of key hints at the bottom of the unit converter.
 - **Vibrate on button press** and **Prevent phone from sleeping** while the app is open.
 - **About** – the version and a full list of the keys on every screen.
 
@@ -154,7 +109,7 @@ colors, end with **Cancel** / **Save** rows instead of icons in the top bar.
 - Numbers are shown the way your phone's language writes them, with spaces or commas between thousands.
 - Very big and very small results switch to the 1.2E+20 form instead of filling the screen with zeros.
 - The menu can copy the result, ready to paste into a text message.
-- No ads and no tracking. The internet is used only to download the ECB's currency rates.
+- No ads, no tracking, and no internet access. All calculations and unit conversions are offline.
 - Portrait only, sized for small screens. The calculator's own texts come with Fossify's translations into many
   languages; the keypad texts are in English and Slovak for now.
 
@@ -173,7 +128,7 @@ Requires Android 8.0 or newer.
 ```
 
 The release build is signed with the key from `keystore.properties` (see `keystore.properties_sample`), the APK
-ends up in `app/build/outputs/apk/foss/release/`. The calculations are covered by unit tests:
+ends up in `app/build/outputs/apk/foss/release/`. The expression, key handling, history navigation, and localized decimal display are covered by unit tests:
 `./gradlew testFossDebugUnitTest`.
 
 ## License
