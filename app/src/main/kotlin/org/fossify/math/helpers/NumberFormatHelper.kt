@@ -42,6 +42,13 @@ class NumberFormatHelper(
         return str.replace(groupingSeparator, "").replace(decimalSeparator, ".")
     }
 
+    /** Remove one typed character, not decimal precision represented by trailing zeroes. */
+    fun deleteLastInputCharacter(input: String): String {
+        val edited = input.dropLast(1).trimEnd(groupingSeparator.single())
+        if (edited.isEmpty() || edited == "-") return "0"
+        return if (edited.contains(decimalSeparator)) edited else formatForDisplay(edited)
+    }
+
     fun formatForDisplay(input: String): String {
         var formatted = addGroupingSeparators(input)
         // allow writing numbers like 0.003

@@ -173,28 +173,7 @@ class ConverterView @JvmOverloads constructor(
     fun deleteCharacter() {
         startEditingFocusedRow(newNumber = false)
         try {
-            val currentText = inputText.text.toString()
-            if (currentText.length == 1) {
-                inputText.text = "0"
-            } else {
-                if (currentText.startsWith("-") && currentText.length == 2) {
-                    inputText.text = "0"
-                } else {
-                    var newValue = currentText.dropLast(1)
-                    newValue = newValue.trimEnd(groupingSeparator.single())
-                    if (newValue == "-" || newValue.isEmpty()) {
-                        newValue = "0"
-                    }
-                    @Suppress("SwallowedException")
-                    val value = try {
-                        formatter.removeGroupingSeparator(newValue).toBigDecimal()
-                    } catch (_: NumberFormatException) {
-                        // Return zero if input cannot be parsed as a valid number
-                        BigDecimal.ZERO
-                    }
-                    inputText.text = formatter.bigDecimalToString(value)
-                }
-            }
+            inputText.text = formatter.deleteLastInputCharacter(inputText.text.toString())
             updateBottomValue()
         } catch (_: Exception) {
             inputText.text = "0"
