@@ -12,6 +12,7 @@ import android.view.WindowManager
 import androidx.core.content.ContextCompat
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
+import java.util.concurrent.atomic.AtomicLong
 import me.grantland.widget.AutofitHelper
 import org.fossify.commons.dialogs.ConfirmationDialog
 import org.fossify.commons.databinding.BottomTablayoutItemBinding
@@ -38,6 +39,7 @@ import org.fossify.math.databinding.ActivityMainBinding
 import org.fossify.math.views.SymbolPalette
 import org.fossify.math.extensions.calculatorDB
 import org.fossify.math.extensions.config
+import org.fossify.math.helpers.CalculatorHistoryBrowse
 import org.fossify.math.helpers.CalculatorInput
 import org.fossify.math.helpers.CalculatorKeyPress
 import org.fossify.math.helpers.CalculatorKeyPress.Result
@@ -80,7 +82,8 @@ class MainActivity : SimpleActivity() {
     private var errorMessage: String? = null
 
     /** What was typed before ↑ started going through the history, back on ↓ past the newest entry. */
-    private var draftBeforeHistory: CalculatorInput? = null
+    private val historyBrowse = CalculatorHistoryBrowse()
+    private val historyLoads = AtomicLong()
 
     // Track each physical press so a held or canceled key never also performs the tap.
     private val starPress = CalculatorKeyPress()
@@ -104,6 +107,14 @@ class MainActivity : SimpleActivity() {
             config.dpadExpressionIsResult = false
         }
         input = CalculatorInput(config.dpadExpression, config.dpadExpressionIsResult)
+        savedInstanceState?.getBundle(HISTORY_BROWSE)?.let { saved ->
+            val draft = saved.getString(HISTORY_DRAFT) ?: return@let
+            if (saved.containsKey(HISTORY_ENTRY)) {
+                historyBrowse.restore(CalculatorHistoryBrowse.Snapshot(
+                    saved.getLong(HISTORY_ENTRY), draft, saved.getBoolean(HISTORY_DRAFT_RESULT)
+                ))
+            }
+        }
         binding.historyList.apply {
             adapter = historyAdapter
             // like a paper tape: a short history sits right above the expression
@@ -167,6 +178,13 @@ class MainActivity : SimpleActivity() {
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         outState.putInt(CURRENT_TAB, currentTab)
+        historyBrowse.snapshot?.let { browse ->
+            outState.putBundle(HISTORY_BROWSE, Bundle().apply {
+                putLong(HISTORY_ENTRY, browse.id)
+                putString(HISTORY_DRAFT, browse.draft)
+                putBoolean(HISTORY_DRAFT_RESULT, browse.draftIsResult)
+            })
+        }
     }
 
     private fun setupTabs() {
@@ -313,7 +331,7 @@ class MainActivity : SimpleActivity() {
 
             KeyEvent.KEYCODE_BACK -> when (backPress.accept(isDown, isRelease, event.repeatCount, event.isCanceled)) {
                 Result.HOLD -> edit { input.clear() }
-                Result.TAP -> if (input.isEmpty && draftBeforeHistory == null) {
+                Result.TAP -> if (input.isEmpty && historyBrowse.snapshot == null) {
                     finish()
                 } else {
                     edit { input.backspace() }
@@ -408,18 +426,17 @@ class MainActivity : SimpleActivity() {
         when {
             target == RecyclerView.NO_POSITION -> {
                 // past the newest one: back to what was typed before
-                input = draftBeforeHistory ?: CalculatorInput()
-                draftBeforeHistory = null
+                input = historyBrowse.leave() ?: return
                 historyAdapter.selectedPosition = RecyclerView.NO_POSITION
             }
 
             else -> {
-                if (draftBeforeHistory == null) {
-                    draftBeforeHistory = CalculatorInput(input.expression, input.isResult)
-                }
+                val entry = historyAdapter.getItem(target) ?: return
+                val id = entry.id ?: return
+                historyBrowse.select(id, input)
                 historyAdapter.selectedPosition = target
                 binding.historyList.smoothScrollToPosition(target)
-                input.load(historyAdapter.getItem(target)!!.formula)
+                input.load(entry.formula)
             }
         }
         errorMessage = null
@@ -427,23 +444,37 @@ class MainActivity : SimpleActivity() {
     }
 
     private fun stopBrowsingHistory() {
-        draftBeforeHistory = null
+        historyBrowse.discard()
         historyAdapter.selectedPosition = RecyclerView.NO_POSITION
     }
 
     private fun loadHistory(scrollToEnd: Boolean = true) {
+        val generation = historyLoads.incrementAndGet()
         ensureBackgroundThread {
             // the newest come first from the database, the screen shows them like a paper tape: newest at the bottom
             val items = calculatorDB.getHistory().reversed()
             Handler(Looper.getMainLooper()).post {
-                if (isDestroyed) {
+                if (isDestroyed || generation != historyLoads.get()) {
                     return@post
                 }
-                historyAdapter.setItems(items)
+                val selected = historyBrowse.positionIn(items.map { it.id })
+                historyAdapter.setItems(items, selected ?: RecyclerView.NO_POSITION)
                 binding.historyList.beVisibleIf(items.isNotEmpty())
                 binding.historyPlaceholder.beVisibleIf(items.isEmpty())
-                if (scrollToEnd && items.isNotEmpty()) {
-                    binding.historyList.scrollToPosition(items.size - 1)
+                when {
+                    selected == RecyclerView.NO_POSITION -> historyBrowse.leave()?.let { draft ->
+                        input = draft
+                        render()
+                    }
+                    selected != null -> {
+                        val formula = items[selected].formula
+                        if (input.expression != formula || input.isResult) {
+                            input.load(formula)
+                            render()
+                        }
+                        binding.historyList.scrollToPosition(selected)
+                    }
+                    scrollToEnd && items.isNotEmpty() -> binding.historyList.scrollToPosition(items.size - 1)
                 }
             }
         }
@@ -560,6 +591,10 @@ class MainActivity : SimpleActivity() {
         private const val TAB_CONVERTER = 1
         private const val TAB_SETTINGS = 2
         private const val CURRENT_TAB = "current_tab"
+        private const val HISTORY_BROWSE = "history_browse"
+        private const val HISTORY_ENTRY = "entry"
+        private const val HISTORY_DRAFT = "draft"
+        private const val HISTORY_DRAFT_RESULT = "draft_is_result"
         private val TAB_ICONS = listOf(
             R.drawable.ic_calculator_vector,
             R.drawable.ic_square_foot_vector,

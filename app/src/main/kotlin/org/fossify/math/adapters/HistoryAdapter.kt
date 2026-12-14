@@ -15,18 +15,21 @@ import org.fossify.math.models.History
 class HistoryAdapter : RecyclerView.Adapter<HistoryAdapter.ViewHolder>() {
     private var items: List<History> = emptyList()
 
-    var selectedPosition = RecyclerView.NO_POSITION
+    private var selection = RecyclerView.NO_POSITION
+    var selectedPosition: Int
+        get() = selection
         set(value) {
-            val old = field
-            field = value
-            if (old != RecyclerView.NO_POSITION) notifyItemChanged(old)
-            if (value != RecyclerView.NO_POSITION) notifyItemChanged(value)
+            val old = selection
+            selection = value.takeIf { it in items.indices } ?: RecyclerView.NO_POSITION
+            if (old == selection) return
+            if (old in items.indices) notifyItemChanged(old)
+            if (selection in items.indices) notifyItemChanged(selection)
         }
 
     @SuppressLint("NotifyDataSetChanged")
-    fun setItems(newItems: List<History>) {
+    fun setItems(newItems: List<History>, selected: Int = RecyclerView.NO_POSITION) {
         items = newItems
-        selectedPosition = RecyclerView.NO_POSITION
+        selection = selected.takeIf { it in items.indices } ?: RecyclerView.NO_POSITION
         notifyDataSetChanged()
     }
 
