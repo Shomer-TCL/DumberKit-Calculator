@@ -189,6 +189,13 @@ class CalculatorInput(expression: String = "", evaluated: Boolean = false) {
         }
     }
 
+    /** The complete value offered by Copy result; a standalone sign is not a number. */
+    internal fun valueForCopy(): String? {
+        if (isResult) return expression
+        if (hasOperation()) return preview()?.let { toExpressionText(it) }
+        return expression.takeIf { it.replace(MINUS, '-').toBigDecimalOrNull() != null }
+    }
+
     fun hasOperation(): Boolean {
         val withoutExponents = expression.replace(EXPONENT, "").removePrefix(MINUS.toString())
         return withoutExponents.any { it in OPERATION_CHARS }

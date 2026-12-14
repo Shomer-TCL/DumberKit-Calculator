@@ -536,11 +536,7 @@ class MainActivity : SimpleActivity() {
 
     /** The result shown after OK, or what the calculation typed so far gives. */
     private fun currentValue(): String? {
-        val value = when {
-            input.isResult -> input.expression
-            else -> input.preview()?.let { CalculatorInput.toExpressionText(it) }
-                ?: input.expression.takeIf { it.isNotEmpty() && !input.hasOperation() }
-        } ?: return null
+        val value = input.valueForCopy() ?: return null
         // as it's pasted elsewhere (an SMS…): the phone's decimal separator, no grouping spaces, a plain minus
         return value.removeSuffix(".").replace(ExpressionEvaluator.MINUS, '-').replace(".", getDecimalSeparator())
     }
