@@ -27,6 +27,7 @@ object ExpressionEvaluator {
 
     private val MATH: MathContext = MathContext.DECIMAL128
     private val MAX_POWER = BigDecimal(9999)
+    private const val MAX_NESTING = 64
 
     class EvaluationException(val reason: Reason) : Exception(reason.name)
 
@@ -52,6 +53,7 @@ object ExpressionEvaluator {
 
     private class Parser(private val input: String) {
         private var pos = 0
+        private var nesting = 0
 
         fun isAtEnd() = pos >= input.length
 
@@ -106,8 +108,21 @@ object ExpressionEvaluator {
             }
         }
 
-        // unary := ('−' | '+') unary | '√' unary | power   (so −2^2 = −4)
+        // All nesting paths (groups, unary operators, and powers) reenter here; flat sums do not accumulate depth.
         private fun parseUnary(): Term {
+            if (nesting >= MAX_NESTING) {
+                throw EvaluationException(Reason.INVALID)
+            }
+            nesting++
+            try {
+                return parseUnaryTerm()
+            } finally {
+                nesting--
+            }
+        }
+
+        // unary := ('−' | '+') unary | '√' unary | power   (so −2^2 = −4)
+        private fun parseUnaryTerm(): Term {
             if (accept(MINUS)) {
                 val term = parseUnary()
                 return Term(term.value.negate(), term.isPercent)
