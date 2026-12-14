@@ -398,15 +398,7 @@ class ConverterView @JvmOverloads constructor(
 
     fun toggleNegative() {
         startEditingFocusedRow(newNumber = false)
-        var value = inputText.text.toString()
-
-        value = when {
-            value == "0" -> "-"
-            value.startsWith("-") -> value.substring(1)
-            else -> "-$value"
-        }
-
-        inputText.text = value
+        inputText.text = formatter.toggleInputSign(inputText.text.toString())
         updateBottomValue()
     }
 

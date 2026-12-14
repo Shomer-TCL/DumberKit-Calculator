@@ -8,6 +8,8 @@ class NumberFormatHelper(
     val decimalSeparator: String = getDecimalSeparator(),
     val groupingSeparator: String = getGroupingSeparator()
 ) {
+    private val localizedNegativePrefix = DecimalFormat().negativePrefix
+
     companion object {
         private const val MAX_FRACTION_DIGITS = 15
     }
@@ -39,13 +41,27 @@ class NumberFormatHelper(
     }
 
     fun removeGroupingSeparator(str: String): String {
-        return str.replace(groupingSeparator, "").replace(decimalSeparator, ".")
+        val signNormalized = stripNegativePrefix(str)?.let { "-$it" } ?: str
+        return signNormalized.replace(groupingSeparator, "").replace(decimalSeparator, ".")
+    }
+
+    // DecimalFormat may emit a bidi mark or a Unicode minus before a converted negative value.
+    private fun stripNegativePrefix(input: String): String? = when {
+        localizedNegativePrefix.isNotEmpty() && input.startsWith(localizedNegativePrefix) ->
+            input.removePrefix(localizedNegativePrefix)
+        input.startsWith("-") -> input.removePrefix("-")
+        else -> null
+    }
+
+    fun toggleInputSign(input: String): String = when (input) {
+        "0" -> "-"
+        else -> stripNegativePrefix(input) ?: "-$input"
     }
 
     /** Remove one typed character, not decimal precision represented by trailing zeroes. */
     fun deleteLastInputCharacter(input: String): String {
         val edited = input.dropLast(1).trimEnd(groupingSeparator.single())
-        if (edited.isEmpty() || edited == "-") return "0"
+        if (edited.isEmpty() || edited == "-" || edited == localizedNegativePrefix.dropLast(1)) return "0"
         return if (edited.contains(decimalSeparator)) edited else formatForDisplay(edited)
     }
 
