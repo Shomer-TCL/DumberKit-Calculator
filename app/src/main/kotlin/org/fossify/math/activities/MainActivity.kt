@@ -147,7 +147,7 @@ class MainActivity : SimpleActivity() {
         unitTypesPage.refresh()
         settingsPage.refresh()
         setupTabColors()
-        focusCurrentTab()
+        focusCurrentTab(resetConverter = false)
 
         if (config.preventPhoneFromSleeping) {
             window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -248,10 +248,10 @@ class MainActivity : SimpleActivity() {
         showTab(wrapIndex(currentTab, delta, TAB_ICONS.size))
     }
 
-    private fun focusCurrentTab() {
+    private fun focusCurrentTab(resetConverter: Boolean = true) {
         binding.root.post {
             when (currentTab) {
-                TAB_CONVERTER -> unitTypesPage.focus()
+                TAB_CONVERTER -> unitTypesPage.focus(resetConverter)
                 TAB_SETTINGS -> settingsPage.focus()
                 // the calculator takes all keys itself, nothing on it is focused
                 else -> currentFocus?.clearFocus()
