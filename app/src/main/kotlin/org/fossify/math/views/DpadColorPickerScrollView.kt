@@ -17,6 +17,7 @@ import org.fossify.commons.extensions.getProperPrimaryColor
 import org.fossify.commons.extensions.getProperTextColor
 import org.fossify.math.R
 import org.fossify.math.helpers.applyDpadFocusHighlight
+import org.fossify.math.helpers.commitColorPickerStep
 
 private const val SQUARE_STEPS = 16
 private const val HUE_STEPS = 36
@@ -119,7 +120,7 @@ class DpadColorPickerScrollView @JvmOverloads constructor(context: Context, attr
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         val focused = findFocus()
         if (event.keyCode == KeyEvent.KEYCODE_BACK && step != STEP_HUE) {
-            if (event.action == KeyEvent.ACTION_UP) {
+            if (commitColorPickerStep(event.action == KeyEvent.ACTION_UP, event.isCanceled)) {
                 showStep(step - 1)
             }
             return true
@@ -144,7 +145,7 @@ class DpadColorPickerScrollView @JvmOverloads constructor(context: Context, attr
         }
 
         if (isConfirmKey(event.keyCode)) {
-            if (event.action == KeyEvent.ACTION_UP) {
+            if (commitColorPickerStep(event.action == KeyEvent.ACTION_UP, event.isCanceled)) {
                 showStep(step + 1)
             }
             return true
