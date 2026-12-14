@@ -7,11 +7,15 @@ internal class CalculatorKeyPress {
     private var pressed = false
     private var held = false
 
+    fun cancel() {
+        pressed = false
+        held = false
+    }
+
     fun accept(down: Boolean, up: Boolean, repeatCount: Int, canceled: Boolean): Result {
         if (up) {
             val tap = pressed && !held && !canceled
-            pressed = false
-            held = false
+            cancel()
             return if (tap) Result.TAP else Result.NONE
         }
         if (!down || canceled) return Result.NONE

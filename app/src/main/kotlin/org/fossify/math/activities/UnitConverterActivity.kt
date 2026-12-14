@@ -15,6 +15,8 @@ import org.fossify.math.databinding.ActivityUnitConverterBinding
 import org.fossify.math.extensions.config
 import org.fossify.math.helpers.CONVERTER_STATE
 import org.fossify.math.helpers.CalculatorInput
+import org.fossify.math.helpers.CalculatorKeyPress
+import org.fossify.math.helpers.CalculatorKeyPress.Result
 import org.fossify.math.helpers.applyDpadFocusHighlight
 import org.fossify.math.helpers.converters.Converter
 import org.fossify.math.helpers.converters.TemperatureConverter
@@ -37,7 +39,7 @@ class UnitConverterActivity : SimpleActivity(), ConverterView.OnUnitChangedListe
     private val converterView get() = binding.viewConverter.root
     private lateinit var converter: Converter
 
-    private var starHeld = false
+    private val starPress = CalculatorKeyPress()
     private var backHeld = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -114,6 +116,11 @@ class UnitConverterActivity : SimpleActivity(), ConverterView.OnUnitChangedListe
         }
     }
 
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (!hasFocus) starPress.cancel()
+    }
+
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         outState.putBundle(CONVERTER_STATE, converterView.saveState())
@@ -134,7 +141,8 @@ class UnitConverterActivity : SimpleActivity(), ConverterView.OnUnitChangedListe
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         val isDown = event.action == KeyEvent.ACTION_DOWN
         val isFirstDown = isDown && event.repeatCount == 0
-        val isUp = event.action == KeyEvent.ACTION_UP && !event.isCanceled
+        val isRelease = event.action == KeyEvent.ACTION_UP
+        val isUp = isRelease && !event.isCanceled
         val isTopRowFocused = currentFocus != converterView.bottomUnitRow
 
         when (val keyCode = event.keyCode) {
@@ -150,13 +158,10 @@ class UnitConverterActivity : SimpleActivity(), ConverterView.OnUnitChangedListe
                 if (isFirstDown) typed { converterView.typeDecimalPoint() }
             }
 
-            KeyEvent.KEYCODE_STAR -> when {
-                isFirstDown -> starHeld = false
-                isDown && !starHeld -> {
-                    starHeld = true
-                    if (canBeNegative()) typed { converterView.toggleNegative() }
-                }
-                isUp && !starHeld -> typed { converterView.switch() }
+            KeyEvent.KEYCODE_STAR -> when (starPress.accept(isDown, isRelease, event.repeatCount, event.isCanceled)) {
+                Result.HOLD -> if (canBeNegative()) typed { converterView.toggleNegative() } else Unit
+                Result.TAP -> typed { converterView.switch() }
+                Result.NONE -> Unit
             }
 
             KeyEvent.KEYCODE_MINUS, KeyEvent.KEYCODE_NUMPAD_SUBTRACT -> {
