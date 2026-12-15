@@ -30,8 +30,8 @@
     <string name="dpad_key_calc_back_hold_action">Vymaže všetko</string>
     <string name="dpad_key_calc_left_action">Prepína karty: kalkulačka, prevodník jednotiek, nastavenia (dokola)</string>
     <string name="dpad_key_calc_up_down_action">Prechádzanie históriou, príklad sa dá upraviť a znova vypočítať</string>
-    <string name="dpad_key_calc_menu_action">Ďalšie funkcie, vymazať históriu</string>
-    <string name="dpad_key_converter_digits_action">Píše hornú hodnotu, dolná sa vypočíta</string>
+    <string name="dpad_key_calc_menu_action">Ďalšie funkcie, kopírovať dostupný výsledok, vymazať históriu</string>
+    <string name="dpad_key_converter_digits_action">Zadajte hodnotu v ľubovoľnom riadku, druhý ukáže výsledok</string>
     <string name="dpad_key_converter_up_down_action">Výber hornej alebo dolnej jednotky</string>
     <string name="dpad_key_converter_left_right_action">Predošlá / ďalšia jednotka</string>
     <string name="dpad_key_converter_ok_action">Zoznam všetkých jednotiek</string>

@@ -53,10 +53,12 @@ import org.fossify.math.helpers.getDecimalSeparator
 import org.fossify.math.helpers.dpadPopupMenu
 import org.fossify.math.models.History
 import org.fossify.math.dpad.EqualsPress
+import org.fossify.math.dpad.MenuPress
 import org.fossify.math.dpad.OkHold
 import org.fossify.math.dpad.OkKey
 import org.fossify.math.dpad.enclosingPage
 import org.fossify.math.dpad.isEqualsShortcut
+import org.fossify.math.dpad.isMenuShortcut
 import org.fossify.math.dpad.pageStep
 import org.fossify.math.dpad.wrapIndex
 import org.fossify.math.pages.SettingsPage
@@ -81,6 +83,7 @@ class MainActivity : SimpleActivity() {
     private var currentTab = TAB_CALCULATOR
     private val okHold = OkHold()
     private val equalsPress = EqualsPress()
+    private val menuPress = MenuPress()
 
     /** Error shown in place of the preview after OK, until the next key. */
     private var errorMessage: String? = null
@@ -164,6 +167,7 @@ class MainActivity : SimpleActivity() {
         if (!hasFocus) {
             okHold.cancel()
             equalsPress.cancel()
+            menuPress.cancel()
             cancelClockFreePresses()
             binding.symbolPalette.cancelKeyPress()
         }
@@ -172,6 +176,7 @@ class MainActivity : SimpleActivity() {
     override fun onPause() {
         okHold.cancel()
         equalsPress.cancel()
+        menuPress.cancel()
         cancelClockFreePresses()
         binding.symbolPalette.cancelKeyPress()
         super.onPause()
@@ -251,6 +256,7 @@ class MainActivity : SimpleActivity() {
     private fun showTab(tab: Int) {
         okHold.cancel()
         equalsPress.cancel()
+        menuPress.cancel()
         cancelClockFreePresses()
         currentTab = tab
         binding.mainHolder.beVisibleIf(tab == TAB_CALCULATOR)
@@ -312,10 +318,10 @@ class MainActivity : SimpleActivity() {
         val isFirstDown = isDown && event.repeatCount == 0
         // popups and dialogs open on key up: one opened on key down would get the key up and stop reacting to keys
         val isRelease = event.action == KeyEvent.ACTION_UP
-        val isUp = isRelease && !event.isCanceled
 
         if (binding.symbolPalette.isShowing) {
             equalsPress.cancel()
+            menuPress.cancel()
             cancelClockFreePresses()
             return binding.symbolPalette.onKey(event)
         }
@@ -333,6 +339,7 @@ class MainActivity : SimpleActivity() {
         if (isFirstDown) {
             if (key.code != KeyEvent.KEYCODE_STAR) starPress.cancel()
             if (key.code != KeyEvent.KEYCODE_BACK) backPress.cancel()
+            if (!isMenuShortcut(key.code)) menuPress.cancel()
         }
 
         // The green Call key is near the digits; it remains an equals shortcut.
@@ -381,7 +388,9 @@ class MainActivity : SimpleActivity() {
             KeyEvent.KEYCODE_DPAD_DOWN -> if (isDown) moveInHistory(1)
 
             // the Flip 2 has no Menu key, the left soft key opens the menu instead
-            KeyEvent.KEYCODE_MENU, KeyEvent.KEYCODE_SOFT_LEFT -> if (isUp) showMenu()
+            KeyEvent.KEYCODE_MENU, KeyEvent.KEYCODE_SOFT_LEFT -> {
+                if (menuPress.accept(key, isDown, isRelease, event.repeatCount, event.isCanceled)) showMenu()
+            }
 
             // a hardware keyboard (emulator)
             KeyEvent.KEYCODE_PLUS, KeyEvent.KEYCODE_NUMPAD_ADD -> if (isFirstDown) edit { input.typeOperator(ExpressionEvaluator.PLUS) }

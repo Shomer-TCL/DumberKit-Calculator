@@ -42,8 +42,8 @@
     <string name="dpad_key_calc_back_hold_action">Clear everything</string>
     <string name="dpad_key_calc_left_action">Switch the tabs: calculator, unit converter, settings (round from the last to the first)</string>
     <string name="dpad_key_calc_up_down_action">Go through the history, the calculation can be changed and computed again</string>
-    <string name="dpad_key_calc_menu_action">More functions, clear history</string>
-    <string name="dpad_key_converter_digits_action">Type the upper value, the lower one is computed</string>
+    <string name="dpad_key_calc_menu_action">More functions, copy result if available, clear history</string>
+    <string name="dpad_key_converter_digits_action">Type in either row; the other shows the result</string>
     <string name="dpad_key_converter_up_down_action">Pick the upper or lower unit</string>
     <string name="dpad_key_converter_left_right_action">Previous / next unit</string>
     <string name="dpad_key_converter_ok_action">List of all units</string>

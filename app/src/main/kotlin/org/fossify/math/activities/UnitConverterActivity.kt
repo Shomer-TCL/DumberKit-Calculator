@@ -15,9 +15,11 @@ import org.fossify.math.R
 import org.fossify.math.databinding.ActivityUnitConverterBinding
 import org.fossify.math.dpad.ConverterKeyPresses
 import org.fossify.math.dpad.ConverterKeyPresses.BackAction
+import org.fossify.math.dpad.MenuPress
 import org.fossify.math.dpad.OkKey
 import org.fossify.math.dpad.isConverterDecimal
 import org.fossify.math.dpad.isOk
+import org.fossify.math.dpad.isMenuShortcut
 import org.fossify.math.extensions.config
 import org.fossify.math.helpers.CONVERTER_STATE
 import org.fossify.math.helpers.CalculatorInput
@@ -46,6 +48,7 @@ class UnitConverterActivity : SimpleActivity(), ConverterView.OnUnitChangedListe
     private lateinit var converter: Converter
 
     private val starPress = CalculatorKeyPress()
+    private val menuPress = MenuPress()
     private val presses = ConverterKeyPresses<View>()
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -120,6 +123,7 @@ class UnitConverterActivity : SimpleActivity(), ConverterView.OnUnitChangedListe
     override fun onPause() {
         presses.cancel()
         starPress.cancel()
+        menuPress.cancel()
         super.onPause()
         if (config.preventPhoneFromSleeping) {
             window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -130,6 +134,7 @@ class UnitConverterActivity : SimpleActivity(), ConverterView.OnUnitChangedListe
         super.onWindowFocusChanged(hasFocus)
         if (!hasFocus) {
             starPress.cancel()
+            menuPress.cancel()
             presses.cancel()
         }
     }
@@ -155,13 +160,13 @@ class UnitConverterActivity : SimpleActivity(), ConverterView.OnUnitChangedListe
         val isDown = event.action == KeyEvent.ACTION_DOWN
         val isFirstDown = isDown && event.repeatCount == 0
         val isRelease = event.action == KeyEvent.ACTION_UP
-        val isUp = isRelease && !event.isCanceled
         val focused = currentFocus
         val isTopRowFocused = focused != converterView.bottomUnitRow
         val key = OkKey(event.keyCode, event.deviceId, event.downTime)
         if (isFirstDown) {
             presses.firstKeyDown(key.code)
             if (key.code != KeyEvent.KEYCODE_STAR) starPress.cancel()
+            if (!isMenuShortcut(key.code)) menuPress.cancel()
         }
 
         when {
@@ -209,7 +214,9 @@ class UnitConverterActivity : SimpleActivity(), ConverterView.OnUnitChangedListe
             }
 
             // the Flip 2 has no Menu key, the left soft key opens the menu instead
-            key.code == KeyEvent.KEYCODE_MENU || key.code == KeyEvent.KEYCODE_SOFT_LEFT -> if (isUp) showMenu()
+            isMenuShortcut(key.code) -> {
+                if (menuPress.accept(key, isDown, isRelease, event.repeatCount, event.isCanceled)) showMenu()
+            }
 
             else -> return super.dispatchKeyEvent(event)
         }
