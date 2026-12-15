@@ -41,6 +41,7 @@ import org.fossify.math.extensions.calculatorDB
 import org.fossify.math.extensions.config
 import org.fossify.math.helpers.CalculatorHistoryBrowse
 import org.fossify.math.helpers.CalculatorInput
+import org.fossify.math.helpers.conversionHandoff
 import org.fossify.math.helpers.CalculatorKeyPress
 import org.fossify.math.helpers.CalculatorKeyPress.Result
 import org.fossify.math.helpers.historyTarget
@@ -139,6 +140,9 @@ class MainActivity : SimpleActivity() {
         } else {
             loadHistory()
         }
+        conversionHandoff(restoring = savedInstanceState != null) {
+            intent.getStringExtra(EXTRA_VALUE)
+        }?.let(::useInCalculator)
     }
 
     override fun onResume() {
@@ -590,14 +594,14 @@ class MainActivity : SimpleActivity() {
     /** "Použiť v kalkulačke" in a converter: the converted value comes here like a result, ready to compute with. */
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        intent.getStringExtra(EXTRA_VALUE)?.let { useInCalculator(it) }
+        conversionHandoff(restoring = false) { intent.getStringExtra(EXTRA_VALUE) }?.let(::useInCalculator)
     }
 
     /** A converted value (expression text) as a result on the calculator tab, ready to compute with. */
-    private fun useInCalculator(value: String) {
+    private fun useInCalculator(result: CalculatorInput) {
         stopBrowsingHistory()
         errorMessage = null
-        input = CalculatorInput(value, evaluated = true)
+        input = result
         showTab(TAB_CALCULATOR)
         render()
     }
