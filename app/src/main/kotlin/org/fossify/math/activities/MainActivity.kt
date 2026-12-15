@@ -244,9 +244,7 @@ class MainActivity : SimpleActivity() {
         binding.settingsPage.root.beVisibleIf(tab == TAB_SETTINGS)
         binding.mainToolbar.setTitle(TAB_TITLES[tab])
         binding.mainTabsHolder.getTabAt(tab)?.takeIf { !it.isSelected }?.select()
-        if (tab != TAB_CALCULATOR) {
-            stopBrowsingHistory()
-        }
+        // Viewing another tab does not commit a recalled formula or discard the original draft.
         focusCurrentTab()
     }
 
