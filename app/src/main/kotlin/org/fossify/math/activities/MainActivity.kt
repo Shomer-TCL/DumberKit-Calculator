@@ -52,8 +52,11 @@ import org.fossify.math.helpers.dpadCompactTopBar
 import org.fossify.math.helpers.getDecimalSeparator
 import org.fossify.math.helpers.dpadPopupMenu
 import org.fossify.math.models.History
+import org.fossify.math.dpad.EqualsPress
 import org.fossify.math.dpad.OkHold
+import org.fossify.math.dpad.OkKey
 import org.fossify.math.dpad.enclosingPage
+import org.fossify.math.dpad.isEqualsShortcut
 import org.fossify.math.dpad.pageStep
 import org.fossify.math.dpad.wrapIndex
 import org.fossify.math.pages.SettingsPage
@@ -77,6 +80,7 @@ class MainActivity : SimpleActivity() {
     private lateinit var settingsPage: SettingsPage
     private var currentTab = TAB_CALCULATOR
     private val okHold = OkHold()
+    private val equalsPress = EqualsPress()
 
     /** Error shown in place of the preview after OK, until the next key. */
     private var errorMessage: String? = null
@@ -157,11 +161,15 @@ class MainActivity : SimpleActivity() {
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
-        if (!hasFocus) okHold.cancel()
+        if (!hasFocus) {
+            okHold.cancel()
+            equalsPress.cancel()
+        }
     }
 
     override fun onPause() {
         okHold.cancel()
+        equalsPress.cancel()
         super.onPause()
         if (config.preventPhoneFromSleeping) {
             window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -238,6 +246,7 @@ class MainActivity : SimpleActivity() {
 
     private fun showTab(tab: Int) {
         okHold.cancel()
+        equalsPress.cancel()
         currentTab = tab
         binding.mainHolder.beVisibleIf(tab == TAB_CALCULATOR)
         binding.unitTypesPage.root.beVisibleIf(tab == TAB_CONVERTER)
@@ -301,6 +310,7 @@ class MainActivity : SimpleActivity() {
         val isUp = isRelease && !event.isCanceled
 
         if (binding.symbolPalette.isShowing) {
+            equalsPress.cancel()
             return binding.symbolPalette.onKey(event)
         }
 
@@ -312,6 +322,14 @@ class MainActivity : SimpleActivity() {
         if (currentTab != TAB_CALCULATOR) {
             return dispatchOtherTabKey(event)
         }
+
+        // The green Call key is near the digits; it remains an equals shortcut.
+        if (isEqualsShortcut(event.keyCode)) {
+            val key = OkKey(event.keyCode, event.deviceId, event.downTime)
+            if (equalsPress.accept(key, isDown, isRelease, event.repeatCount, event.isCanceled)) calculate()
+            return true
+        }
+        if (isFirstDown) equalsPress.cancel()
 
         when (val keyCode = event.keyCode) {
             in KeyEvent.KEYCODE_0..KeyEvent.KEYCODE_9 -> {
@@ -346,12 +364,6 @@ class MainActivity : SimpleActivity() {
 
             KeyEvent.KEYCODE_DEL -> {
                 if (isDown) edit { input.backspace() }
-            }
-
-            // the green call key is big and near the digits, a handy "="
-            KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_CALL, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER, KeyEvent.KEYCODE_EQUALS,
-            KeyEvent.KEYCODE_NUMPAD_EQUALS -> {
-                if (isUp) calculate()
             }
 
             KeyEvent.KEYCODE_DPAD_UP -> if (isDown) moveInHistory(-1)
