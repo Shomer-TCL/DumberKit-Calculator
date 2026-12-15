@@ -1,29 +1,22 @@
 package org.fossify.math.helpers
 
+import org.fossify.math.dpad.OkKey
+import org.fossify.math.dpad.OkPress
+
 /** Emits one hold on first repeat, or one tap at a valid release, never both. */
 internal class CalculatorKeyPress {
     enum class Result { NONE, TAP, HOLD }
 
-    private var pressed = false
-    private var held = false
+    private val press = OkPress<Unit>()
 
-    fun cancel() {
-        pressed = false
-        held = false
-    }
+    fun cancel() = press.cancel()
 
-    fun accept(down: Boolean, up: Boolean, repeatCount: Int, canceled: Boolean): Result {
-        if (up) {
-            val tap = pressed && !held && !canceled
-            cancel()
-            return if (tap) Result.TAP else Result.NONE
-        }
-        if (!down || canceled) return Result.NONE
+    fun accept(owner: OkKey, down: Boolean, up: Boolean, repeatCount: Int, canceled: Boolean): Result {
+        if (up) return if (press.release(owner, Unit, canceled)) Result.TAP else Result.NONE
+        if (!down) return Result.NONE
         if (repeatCount == 0) {
-            pressed = true
-            held = false
-        } else if (pressed && !held) {
-            held = true
+            press.start(owner, if (canceled) null else Unit)
+        } else if (!canceled && press.repeat(owner, Unit)) {
             return Result.HOLD
         }
         return Result.NONE

@@ -119,6 +119,7 @@ class UnitConverterActivity : SimpleActivity(), ConverterView.OnUnitChangedListe
 
     override fun onPause() {
         presses.cancel()
+        starPress.cancel()
         super.onPause()
         if (config.preventPhoneFromSleeping) {
             window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -158,7 +159,10 @@ class UnitConverterActivity : SimpleActivity(), ConverterView.OnUnitChangedListe
         val focused = currentFocus
         val isTopRowFocused = focused != converterView.bottomUnitRow
         val key = OkKey(event.keyCode, event.deviceId, event.downTime)
-        if (isFirstDown) presses.firstKeyDown(key.code)
+        if (isFirstDown) {
+            presses.firstKeyDown(key.code)
+            if (key.code != KeyEvent.KEYCODE_STAR) starPress.cancel()
+        }
 
         when {
             key.code in KeyEvent.KEYCODE_0..KeyEvent.KEYCODE_9 -> {
@@ -173,7 +177,7 @@ class UnitConverterActivity : SimpleActivity(), ConverterView.OnUnitChangedListe
                 if (isFirstDown) typed { converterView.typeDecimalPoint() }
             }
 
-            key.code == KeyEvent.KEYCODE_STAR -> when (starPress.accept(isDown, isRelease, event.repeatCount, event.isCanceled)) {
+            key.code == KeyEvent.KEYCODE_STAR -> when (starPress.accept(key, isDown, isRelease, event.repeatCount, event.isCanceled)) {
                 Result.HOLD -> if (canBeNegative()) typed { converterView.toggleNegative() } else Unit
                 Result.TAP -> typed { converterView.switch() }
                 Result.NONE -> Unit

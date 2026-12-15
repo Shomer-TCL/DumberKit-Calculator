@@ -164,6 +164,7 @@ class MainActivity : SimpleActivity() {
         if (!hasFocus) {
             okHold.cancel()
             equalsPress.cancel()
+            cancelClockFreePresses()
             binding.symbolPalette.cancelKeyPress()
         }
     }
@@ -171,6 +172,7 @@ class MainActivity : SimpleActivity() {
     override fun onPause() {
         okHold.cancel()
         equalsPress.cancel()
+        cancelClockFreePresses()
         binding.symbolPalette.cancelKeyPress()
         super.onPause()
         if (config.preventPhoneFromSleeping) {
@@ -249,6 +251,7 @@ class MainActivity : SimpleActivity() {
     private fun showTab(tab: Int) {
         okHold.cancel()
         equalsPress.cancel()
+        cancelClockFreePresses()
         currentTab = tab
         binding.mainHolder.beVisibleIf(tab == TAB_CALCULATOR)
         binding.unitTypesPage.root.beVisibleIf(tab == TAB_CONVERTER)
@@ -313,6 +316,7 @@ class MainActivity : SimpleActivity() {
 
         if (binding.symbolPalette.isShowing) {
             equalsPress.cancel()
+            cancelClockFreePresses()
             return binding.symbolPalette.onKey(event)
         }
 
@@ -325,9 +329,14 @@ class MainActivity : SimpleActivity() {
             return dispatchOtherTabKey(event)
         }
 
+        val key = OkKey(event.keyCode, event.deviceId, event.downTime)
+        if (isFirstDown) {
+            if (key.code != KeyEvent.KEYCODE_STAR) starPress.cancel()
+            if (key.code != KeyEvent.KEYCODE_BACK) backPress.cancel()
+        }
+
         // The green Call key is near the digits; it remains an equals shortcut.
         if (isEqualsShortcut(event.keyCode)) {
-            val key = OkKey(event.keyCode, event.deviceId, event.downTime)
             if (equalsPress.accept(key, isDown, isRelease, event.repeatCount, event.isCanceled)) calculate()
             return true
         }
@@ -347,14 +356,14 @@ class MainActivity : SimpleActivity() {
                 if (isFirstDown) edit { input.decimalPoint() }
             }
 
-            KeyEvent.KEYCODE_STAR -> when (starPress.accept(isDown, isRelease, event.repeatCount, event.isCanceled)) {
+            KeyEvent.KEYCODE_STAR -> when (starPress.accept(key, isDown, isRelease, event.repeatCount, event.isCanceled)) {
                 // The palette appears while '*' is held and ignores the corresponding release.
                 Result.HOLD -> showMoreFunctions()
                 Result.TAP -> edit { input.rotateOperator() }
                 Result.NONE -> Unit
             }
 
-            KeyEvent.KEYCODE_BACK -> when (backPress.accept(isDown, isRelease, event.repeatCount, event.isCanceled)) {
+            KeyEvent.KEYCODE_BACK -> when (backPress.accept(key, isDown, isRelease, event.repeatCount, event.isCanceled)) {
                 Result.HOLD -> edit { input.clear() }
                 Result.TAP -> if (input.isEmpty && historyBrowse.snapshot == null) {
                     finish()
@@ -383,6 +392,11 @@ class MainActivity : SimpleActivity() {
             else -> return super.dispatchKeyEvent(event)
         }
         return true
+    }
+
+    private fun cancelClockFreePresses() {
+        starPress.cancel()
+        backPress.cancel()
     }
 
     /** A change of the expression by a key: leaves the history, clears an error, buzzes if wanted, redraws. */
@@ -535,6 +549,7 @@ class MainActivity : SimpleActivity() {
 
     /** Hold '*': all operators and functions as square tiles laid out like the keypad, picked by digit or OK. */
     private fun showMoreFunctions() {
+        cancelClockFreePresses()
         val symbols = listOf(
             SymbolPalette.Symbol("+", 1) { input.typeOperator(ExpressionEvaluator.PLUS) },
             SymbolPalette.Symbol("−", 2) { input.typeOperator(ExpressionEvaluator.MINUS) },
