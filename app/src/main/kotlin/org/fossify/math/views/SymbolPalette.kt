@@ -19,6 +19,7 @@ import org.fossify.commons.extensions.getProperPrimaryColor
 import org.fossify.commons.extensions.getProperTextColor
 import org.fossify.math.R
 import org.fossify.math.helpers.dpadHighlight
+import org.fossify.math.helpers.symbolPaletteDigit
 
 /**
  * Hold '*': the operators and functions as square tiles laid out like the keypad (1 2 3 / 4 5 6 / 7 8 9 / 0). A symbol
@@ -64,7 +65,7 @@ class SymbolPalette @JvmOverloads constructor(context: Context, attrs: Attribute
     fun onKey(event: KeyEvent): Boolean {
         val isDown = event.action == KeyEvent.ACTION_DOWN
         val isUp = event.action == KeyEvent.ACTION_UP && !event.isCanceled
-        val digit = event.keyCode - KeyEvent.KEYCODE_0
+        val digit = symbolPaletteDigit(event.keyCode)
         when (event.keyCode) {
             KeyEvent.KEYCODE_STAR -> {
                 if (isDown && event.repeatCount == 0) {
@@ -83,7 +84,7 @@ class SymbolPalette @JvmOverloads constructor(context: Context, attrs: Attribute
                 if (isUp) pick(symbols[selected])
             }
 
-            else -> if (digit in 0..9) {
+            else -> if (digit != null) {
                 // on key up, like the other keys of the calculator
                 if (isUp) symbols.firstOrNull { it.key == digit }?.let { pick(it) }
             }

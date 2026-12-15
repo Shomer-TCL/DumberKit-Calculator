@@ -155,7 +155,13 @@ class MainActivity : SimpleActivity() {
         render()
     }
 
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (!hasFocus) okHold.cancel()
+    }
+
     override fun onPause() {
+        okHold.cancel()
         super.onPause()
         if (config.preventPhoneFromSleeping) {
             window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -231,6 +237,7 @@ class MainActivity : SimpleActivity() {
     }
 
     private fun showTab(tab: Int) {
+        okHold.cancel()
         currentTab = tab
         binding.mainHolder.beVisibleIf(tab == TAB_CALCULATOR)
         binding.unitTypesPage.root.beVisibleIf(tab == TAB_CONVERTER)
