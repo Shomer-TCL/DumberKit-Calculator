@@ -72,6 +72,24 @@ class ExpressionEvaluatorTest {
     }
 
     @Test
+    fun rootsBeyondDoubleRangeKeepTheirDecimalScale() {
+        assertResult("1E+200", "√(10^400)")
+        assertResult("1.5E+200", "√(2.25×10^400)")
+    }
+
+    @Test
+    fun verySmallRootsKeepANonzeroEstimate() {
+        assertResult("1E-200", "√(10^−400)")
+        assertResult("2E-160", "√(4×10^−320)")
+    }
+
+    @Test
+    fun zeroAndNegativeRootsKeepTheExistingBehavior() {
+        assertResult("0", "√0")
+        assertFails(Reason.INVALID, "√(−10^400)")
+    }
+
+    @Test
     fun errors() {
         assertFails(Reason.DIVISION_BY_ZERO, "5÷0")
         assertFails(Reason.DIVISION_BY_ZERO, "5÷(2−2)")

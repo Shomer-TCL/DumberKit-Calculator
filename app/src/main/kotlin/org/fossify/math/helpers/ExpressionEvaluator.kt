@@ -229,13 +229,37 @@ object ExpressionEvaluator {
             return BigDecimal.ZERO
         }
 
-        // Newton's method from the double estimate, exact for perfect squares like √2.25
-        var x = BigDecimal(Math.sqrt(value.toDouble()), MATH)
+        // Newton's method from a nonzero finite estimate, exact for perfect squares like √2.25.
+        var x = squareRootEstimate(value)
         val two = BigDecimal(2)
         repeat(SQRT_ITERATIONS) {
             x = x.add(value.divide(x, MATH), MATH).divide(two, MATH)
         }
         return x.round(MathContext(MATH.precision - 2, RoundingMode.HALF_EVEN))
+    }
+
+    private fun squareRootEstimate(value: BigDecimal): BigDecimal {
+        val approximate = value.toDouble()
+        if (approximate.isFinite() && approximate >= java.lang.Double.MIN_NORMAL) {
+            return BigDecimal(Math.sqrt(approximate), MATH)
+        }
+
+        // Scale by an even decimal exponent before going through Double. The scaled mantissa
+        // is in [1, 100), and the square-root exponent is half the removed exponent.
+        val exponent = value.precision().toLong() - value.scale().toLong() - 1L
+        val half = Math.floorDiv(exponent, 2L)
+        val shift = -2L * half
+        if (shift !in Int.MIN_VALUE.toLong()..Int.MAX_VALUE.toLong() ||
+            half !in Int.MIN_VALUE.toLong()..Int.MAX_VALUE.toLong()
+        ) {
+            throw EvaluationException(Reason.TOO_BIG)
+        }
+        return try {
+            val scaled = value.scaleByPowerOfTen(shift.toInt())
+            BigDecimal(Math.sqrt(scaled.toDouble()), MATH).scaleByPowerOfTen(half.toInt())
+        } catch (_: ArithmeticException) {
+            throw EvaluationException(Reason.TOO_BIG)
+        }
     }
 
     private const val SQRT_ITERATIONS = 5
