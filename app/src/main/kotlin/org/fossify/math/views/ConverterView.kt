@@ -185,7 +185,7 @@ class ConverterView @JvmOverloads constructor(
 
     fun typeDigit(digit: Int) {
         startEditingFocusedRow(newNumber = true)
-        if (digit == 0) zeroClicked() else addDigit(digit)
+        addDigit(digit)
         updateBottomValue()
     }
 
@@ -235,7 +235,7 @@ class ConverterView @JvmOverloads constructor(
         inputText.text.toString(),
         focusedTop == inputTop,
         outputText.text.toString(),
-        formatter.bigDecimalToString(BigDecimal.ZERO)
+        formatter.displayZero
     )
 
     private fun decimalClicked() {
@@ -251,21 +251,8 @@ class ConverterView @JvmOverloads constructor(
         }
     }
 
-    private fun zeroClicked() {
-        val value = inputText.text
-        if (value != "0" || value.contains(decimalSeparator)) {
-            addDigit(0)
-        }
-    }
-
     private fun addDigit(digit: Int) {
-        var value = inputText.text.toString()
-        if (value == "0") {
-            value = digit.toString()
-        } else {
-            value += digit
-        }
-        inputText.text = formatter.formatForDisplay(value)
+        inputText.text = formatter.appendInputDigit(inputText.text.toString(), digit)
     }
 
     fun switch() {

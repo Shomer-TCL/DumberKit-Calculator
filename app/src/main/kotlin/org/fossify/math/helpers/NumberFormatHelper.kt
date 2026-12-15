@@ -56,9 +56,17 @@ class NumberFormatHelper(
         else -> null
     }
 
-    fun toggleInputSign(input: String): String = when (input) {
-        "0" -> "-"
-        else -> stripNegativePrefix(input) ?: "-$input"
+    internal val displayZero: String by lazy(LazyThreadSafetyMode.NONE) { bigDecimalToString(BigDecimal.ZERO) }
+
+    internal fun isZeroMarker(input: String): Boolean = isConverterZeroMarker(input, displayZero)
+
+    fun toggleInputSign(input: String): String =
+        if (isZeroMarker(input)) "-" else stripNegativePrefix(input) ?: "-$input"
+
+    internal fun appendInputDigit(input: String, digit: Int): String {
+        if (digit == 0 && isZeroMarker(input)) return input
+        val next = if (isZeroMarker(input)) digit.toString() else input + digit
+        return formatForDisplay(next)
     }
 
     /** Remove one typed character, not decimal precision represented by trailing zeroes. */
