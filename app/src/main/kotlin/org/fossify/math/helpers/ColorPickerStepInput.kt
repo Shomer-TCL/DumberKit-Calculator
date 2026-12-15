@@ -1,5 +1,21 @@
 package org.fossify.math.helpers
 
-/** The hue/shade picker must keep its current step when Android cancels a keypad release. */
-internal fun commitColorPickerStep(released: Boolean, canceled: Boolean): Boolean =
-    released && !canceled
+import org.fossify.math.dpad.OkKey
+import org.fossify.math.dpad.OkPress
+
+/** Step navigation is separate from the dialog's native Save and Cancel clicks. */
+internal class ColorPickerStepInput<T : Any> {
+    private val press = OkPress<T>()
+
+    fun down(key: OkKey, target: T, repeatCount: Int, canceled: Boolean) {
+        if (canceled) {
+            cancel()
+        } else if (repeatCount == 0) {
+            press.start(key, target)
+        }
+    }
+
+    fun release(key: OkKey, target: T, canceled: Boolean): Boolean = press.release(key, target, canceled)
+
+    fun cancel() = press.cancel()
+}
