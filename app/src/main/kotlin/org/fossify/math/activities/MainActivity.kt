@@ -42,6 +42,7 @@ import org.fossify.math.helpers.ScreenAwake
 import org.fossify.math.helpers.setCalculatorKeepScreenOn
 import org.fossify.math.helpers.CalculatorHistoryBrowse
 import org.fossify.math.helpers.CalculatorInput
+import org.fossify.math.helpers.CalculatorErrorState
 import org.fossify.math.helpers.conversionHandoff
 import org.fossify.math.helpers.CalculatorKeyPress
 import org.fossify.math.helpers.CalculatorKeyPress.Result
@@ -89,7 +90,7 @@ class MainActivity : SimpleActivity() {
     private val menuPress = MenuPress()
 
     /** Error shown in place of the preview after OK, until the next key. */
-    private var errorMessage: String? = null
+    private var errorState: CalculatorErrorState? = null
 
     /** What was typed before ↑ started going through the history, back on ↓ past the newest entry. */
     private val historyBrowse = CalculatorHistoryBrowse()
@@ -117,6 +118,13 @@ class MainActivity : SimpleActivity() {
             config.dpadExpressionIsResult = false
         }
         input = CalculatorInput(config.dpadExpression, config.dpadExpressionIsResult)
+        errorState = savedInstanceState?.getBundle(EDITOR_ERROR)?.let { saved ->
+            CalculatorErrorState.restore(
+                saved.getString(ERROR_REASON), saved.getString(ERROR_EXPRESSION),
+                saved.getBoolean(ERROR_WAS_RESULT).takeIf { saved.containsKey(ERROR_WAS_RESULT) },
+                input
+            )
+        }
         savedInstanceState?.getBundle(HISTORY_BROWSE)?.let { saved ->
             val draft = saved.getString(HISTORY_DRAFT) ?: return@let
             if (saved.containsKey(HISTORY_ENTRY)) {
@@ -203,6 +211,13 @@ class MainActivity : SimpleActivity() {
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         outState.putInt(CURRENT_TAB, currentTab)
+        errorState?.takeIf { it.matches(input) }?.let { problem ->
+            outState.putBundle(EDITOR_ERROR, Bundle().apply {
+                putString(ERROR_REASON, problem.reason.name)
+                putString(ERROR_EXPRESSION, problem.expression)
+                putBoolean(ERROR_WAS_RESULT, problem.wasResult)
+            })
+        }
         historyBrowse.snapshot?.let { browse ->
             outState.putBundle(HISTORY_BROWSE, Bundle().apply {
                 putLong(HISTORY_ENTRY, browse.id)
@@ -413,7 +428,7 @@ class MainActivity : SimpleActivity() {
     /** A real edit leaves the history. Rejected input can still clear an error and redraw. */
     private fun edit(change: () -> Unit) {
         if (historyBrowse.applyEdit(input, change)) historyAdapter.selectedPosition = RecyclerView.NO_POSITION
-        errorMessage = null
+        errorState = null
         if (config.vibrateOnButtonPress) {
             binding.root.performHapticFeedback()
         }
@@ -435,9 +450,15 @@ class MainActivity : SimpleActivity() {
         }
 
         // below the expression only an error after OK, the result itself replaces the expression
-        val error = errorMessage
+        errorState = errorState?.takeIf { it.matches(input) }
+        val error = when (errorState?.reason) {
+            Reason.DIVISION_BY_ZERO -> R.string.formula_divide_by_zero_error
+            Reason.TOO_BIG -> R.string.dpad_error_too_big
+            Reason.INVALID -> R.string.dpad_error_invalid
+            null -> null
+        }
         binding.preview.beVisibleIf(error != null)
-        binding.preview.text = error ?: ""
+        binding.preview.text = error?.let { getString(it) }.orEmpty()
         binding.preview.setTextColor(ContextCompat.getColor(this, R.color.dpad_cancel_red))
     }
 
@@ -445,19 +466,13 @@ class MainActivity : SimpleActivity() {
         stopBrowsingHistory()
         try {
             val entry = input.evaluate() ?: return
-            errorMessage = null
+            errorState = null
             if (config.vibrateOnButtonPress) {
                 binding.root.performHapticFeedback()
             }
             addToHistory(entry.first, entry.second)
         } catch (e: EvaluationException) {
-            errorMessage = getString(
-                when (e.reason) {
-                    Reason.DIVISION_BY_ZERO -> R.string.formula_divide_by_zero_error
-                    Reason.TOO_BIG -> R.string.dpad_error_too_big
-                    Reason.INVALID -> R.string.dpad_error_invalid
-                }
-            )
+            errorState = CalculatorErrorState.record(e.reason, input)
         }
         render()
     }
@@ -482,7 +497,7 @@ class MainActivity : SimpleActivity() {
                 input.load(entry.formula)
             }
         }
-        errorMessage = null
+        errorState = null
         render()
     }
 
@@ -598,7 +613,7 @@ class MainActivity : SimpleActivity() {
     /** A converted value (expression text) as a result on the calculator tab, ready to compute with. */
     private fun useInCalculator(result: CalculatorInput) {
         stopBrowsingHistory()
-        errorMessage = null
+        errorState = null
         input = result
         showTab(TAB_CALCULATOR)
         render()
@@ -633,6 +648,10 @@ class MainActivity : SimpleActivity() {
         private const val CURRENT_TAB = "current_tab"
         private const val HISTORY_BROWSE = "history_browse"
         private const val HISTORY_ENTRY = "entry"
+        private const val EDITOR_ERROR = "editor_error"
+        private const val ERROR_REASON = "reason"
+        private const val ERROR_EXPRESSION = "expression"
+        private const val ERROR_WAS_RESULT = "was_result"
         private const val HISTORY_DRAFT = "draft"
         private const val HISTORY_DRAFT_RESULT = "draft_is_result"
         private val TAB_ICONS = listOf(
