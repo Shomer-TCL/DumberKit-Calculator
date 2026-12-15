@@ -29,18 +29,8 @@ class Config(context: Context) : BaseConfig(context) {
 
     fun getLastConverterUnits(converter: Converter): ConverterUnitsState? {
         val storedState = prefs.getString("$CONVERTER_UNITS_PREFIX.${converter.key}", null)
-        return if (!storedState.isNullOrEmpty()) {
-            val parts = storedState.split(",").map { part ->
-                converter.units.first { it.key == part }
-            }
-            if (parts.size == 2) {
-                ConverterUnitsState(parts[0], parts[1])
-            } else {
-                null
-            }
-        } else {
-            null
-        }
+        val (top, bottom) = storedConverterUnits(storedState, converter.units) { it.key } ?: return null
+        return ConverterUnitsState(top, bottom)
     }
 
     fun putLastConverterUnits(

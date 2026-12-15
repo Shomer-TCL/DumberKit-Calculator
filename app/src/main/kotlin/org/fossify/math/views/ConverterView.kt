@@ -26,6 +26,7 @@ import org.fossify.math.extensions.config
 import org.fossify.math.helpers.BOTTOM_UNIT
 import org.fossify.math.helpers.CONVERTER_INPUT_TOP
 import org.fossify.math.helpers.CONVERTER_VALUE
+import org.fossify.math.helpers.savedConverterInput
 import org.fossify.math.helpers.NumberFormatHelper
 import org.fossify.math.helpers.TOP_UNIT
 import org.fossify.math.helpers.converters.Converter
@@ -379,12 +380,18 @@ class ConverterView @JvmOverloads constructor(
     }
 
     fun restoreFromSavedState(state: Bundle) {
-        inputTop = state.getBoolean(CONVERTER_INPUT_TOP, true)
+        val stored = savedConverterInput(
+            converter?.units ?: return,
+            state.getInt(TOP_UNIT, -1),
+            state.getInt(BOTTOM_UNIT, -1),
+            state.getString(CONVERTER_VALUE),
+            state.getBoolean(CONVERTER_INPUT_TOP, true)
+        ) ?: return
+
+        inputTop = stored.inputTop
         focusedTop = inputTop
-        inputText.text = state.getString(CONVERTER_VALUE)
-        val storedTopUnit = converter!!.units[state.getInt(TOP_UNIT)]
-        val storedBottomUnit = converter!!.units[state.getInt(BOTTOM_UNIT)]
-        updateUnits(storedTopUnit, storedBottomUnit)
+        inputText.text = stored.value
+        updateUnits(stored.top, stored.bottom)
     }
 
     fun updateUnits(newTopUnit: Converter.Unit, newBottomUnit: Converter.Unit) {
