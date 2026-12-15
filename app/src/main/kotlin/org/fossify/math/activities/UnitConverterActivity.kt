@@ -5,7 +5,6 @@ import android.content.Intent
 import android.os.Bundle
 import android.view.KeyEvent
 import android.view.View
-import android.view.WindowManager
 import org.fossify.commons.extensions.beVisibleIf
 import org.fossify.commons.extensions.getProperTextColor
 import org.fossify.commons.extensions.performHapticFeedback
@@ -21,6 +20,8 @@ import org.fossify.math.dpad.isConverterDecimal
 import org.fossify.math.dpad.isOk
 import org.fossify.math.dpad.isMenuShortcut
 import org.fossify.math.extensions.config
+import org.fossify.math.helpers.ScreenAwake
+import org.fossify.math.helpers.setCalculatorKeepScreenOn
 import org.fossify.math.helpers.CONVERTER_STATE
 import org.fossify.math.helpers.CalculatorInput
 import org.fossify.math.helpers.CalculatorKeyPress
@@ -43,6 +44,7 @@ class UnitConverterActivity : SimpleActivity(), ConverterView.OnUnitChangedListe
         const val EXTRA_CONVERTER_ID = "converter_id"
     }
 
+    private val screenAwake = ScreenAwake { window.setCalculatorKeepScreenOn(it) }
     private val binding by viewBinding(ActivityUnitConverterBinding::inflate)
     private val converterView get() = binding.viewConverter.root
     private lateinit var converter: Converter
@@ -110,9 +112,7 @@ class UnitConverterActivity : SimpleActivity(), ConverterView.OnUnitChangedListe
         binding.converterKeyHints.setTextColor(getProperTextColor())
         binding.converterKeyHints.beVisibleIf(config.dpadShowKeyHints)
 
-        if (config.preventPhoneFromSleeping) {
-            window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        }
+        screenAwake.resume(config.preventPhoneFromSleeping)
 
         val focused = currentFocus
         if (focused != converterView.topUnitRow && focused != converterView.bottomUnitRow) {
@@ -125,9 +125,7 @@ class UnitConverterActivity : SimpleActivity(), ConverterView.OnUnitChangedListe
         starPress.cancel()
         menuPress.cancel()
         super.onPause()
-        if (config.preventPhoneFromSleeping) {
-            window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        }
+        screenAwake.pause()
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {

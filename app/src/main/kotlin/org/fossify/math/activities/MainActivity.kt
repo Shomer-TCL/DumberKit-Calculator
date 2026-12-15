@@ -8,7 +8,6 @@ import android.os.Looper
 import android.util.TypedValue
 import android.view.KeyEvent
 import android.view.ViewGroup
-import android.view.WindowManager
 import androidx.core.content.ContextCompat
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
@@ -39,6 +38,8 @@ import org.fossify.math.databinding.ActivityMainBinding
 import org.fossify.math.views.SymbolPalette
 import org.fossify.math.extensions.calculatorDB
 import org.fossify.math.extensions.config
+import org.fossify.math.helpers.ScreenAwake
+import org.fossify.math.helpers.setCalculatorKeepScreenOn
 import org.fossify.math.helpers.CalculatorHistoryBrowse
 import org.fossify.math.helpers.CalculatorInput
 import org.fossify.math.helpers.conversionHandoff
@@ -75,6 +76,7 @@ import org.fossify.math.pages.UnitTypesPage
  * calculator.
  */
 class MainActivity : SimpleActivity() {
+    private val screenAwake = ScreenAwake { window.setCalculatorKeepScreenOn(it) }
     private val binding by viewBinding(ActivityMainBinding::inflate)
     private val historyAdapter = HistoryAdapter()
     private var input = CalculatorInput()
@@ -104,7 +106,7 @@ class MainActivity : SimpleActivity() {
         // a margin, not padding: the tabs have a fixed height, padding squeezed them under the navigation bar
         setupEdgeToEdge(moveBottomSystem = listOf(binding.mainTabsHolder))
         unitTypesPage = UnitTypesPage(this, binding.unitTypesPage)
-        settingsPage = SettingsPage(this, binding.settingsPage)
+        settingsPage = SettingsPage(this, binding.settingsPage, screenAwake::changed)
         setupTabs()
         showTab((savedInstanceState?.getInt(CURRENT_TAB) ?: TAB_CALCULATOR).coerceIn(TAB_ICONS.indices))
 
@@ -160,9 +162,7 @@ class MainActivity : SimpleActivity() {
         setupTabColors()
         focusCurrentTab(resetConverter = false)
 
-        if (config.preventPhoneFromSleeping) {
-            window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        }
+        screenAwake.resume(config.preventPhoneFromSleeping)
         render()
     }
 
@@ -184,9 +184,7 @@ class MainActivity : SimpleActivity() {
         cancelClockFreePresses()
         binding.symbolPalette.cancelKeyPress()
         super.onPause()
-        if (config.preventPhoneFromSleeping) {
-            window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        }
+        screenAwake.pause()
     }
 
     override fun onDestroy() {
