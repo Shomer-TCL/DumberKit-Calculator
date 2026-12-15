@@ -49,4 +49,29 @@ class ConverterZeroMarkerTest {
             }
         }
     }
+
+    @Test fun togglingALoneSignRestoresTheClearMarkerAndBackBehavior() {
+        for (tag in listOf("en-US", "ar-EG", "fa-IR")) inFormat(tag) { formatter ->
+            val zero = formatter.displayZero
+            val loneSign = formatter.toggleInputSign(zero)
+            assertEquals("-", loneSign)
+            assertFalse(converterBackMayExit(loneSign, true, "32", zero))
+
+            val restored = formatter.toggleInputSign(loneSign)
+            assertEquals("0", restored)
+            assertTrue(formatter.isZeroMarker(restored))
+            assertTrue(converterBackMayExit(restored, true, "32", zero))
+            assertFalse(converterBackMayExit(restored, false, "32", zero))
+        }
+    }
+
+    @Test fun reversingASignPreservesTypedDecimalPrecision() {
+        for (tag in listOf("en-US", "ar-EG")) inFormat(tag) { formatter ->
+            val value = "0" + formatter.decimalSeparator + "050"
+            val negative = formatter.toggleInputSign(value)
+            assertEquals("-" + value, negative)
+            assertEquals(value, formatter.toggleInputSign(negative))
+            assertFalse(formatter.isZeroMarker(value))
+        }
+    }
 }

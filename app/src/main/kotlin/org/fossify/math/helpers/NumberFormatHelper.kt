@@ -61,7 +61,7 @@ class NumberFormatHelper(
     internal fun isZeroMarker(input: String): Boolean = isConverterZeroMarker(input, displayZero)
 
     fun toggleInputSign(input: String): String =
-        if (isZeroMarker(input)) "-" else stripNegativePrefix(input) ?: "-$input"
+        if (isZeroMarker(input)) "-" else stripNegativePrefix(input)?.ifEmpty { "0" } ?: "-$input"
 
     internal fun appendInputDigit(input: String, digit: Int): String {
         if (digit == 0 && isZeroMarker(input)) return input
