@@ -34,6 +34,36 @@ class CalculatorHistoryBrowseTest {
         assertNull(browse.positionIn(listOf(3L)))
     }
 
+    @Test fun duplicateDecimalAndRejectedParenthesisKeepTheOriginalDraft() {
+        val browse = CalculatorHistoryBrowse()
+        val input = CalculatorInput("2.5")
+        browse.select(4L, CalculatorInput("11−"))
+        assertFalse(browse.applyEdit(input) { input.decimalPoint() })
+        assertFalse(browse.applyEdit(input) { input.closeParenthesis() })
+        assertEquals("2.5", input.expression)
+        assertEquals(1, browse.positionIn(listOf(3L, 4L)))
+        assertEquals("11−", browse.leave()?.expression)
+    }
+
+    @Test fun anAcceptedEditStillLeavesHistory() {
+        val browse = CalculatorHistoryBrowse()
+        val input = CalculatorInput("2.5")
+        browse.select(4L, CalculatorInput("11−"))
+        assertTrue(browse.applyEdit(input) { input.digit(6) })
+        assertEquals("2.56", input.expression)
+        assertNull(browse.leave())
+    }
+
+    @Test fun leavingResultModeCountsEvenIfTheTextIsIdentical() {
+        val browse = CalculatorHistoryBrowse()
+        val input = CalculatorInput("42", evaluated = true)
+        browse.select(4L, CalculatorInput("11−"))
+        assertTrue(browse.applyEdit(input) { input.load("42") })
+        assertEquals("42", input.expression)
+        assertFalse(input.isResult)
+        assertNull(browse.leave())
+    }
+
     @Test fun deliberateEditingClearsRecoveryEvenWhenTheOldEntryReappears() {
         val browse = CalculatorHistoryBrowse()
         browse.select(3L, CalculatorInput("draft"))

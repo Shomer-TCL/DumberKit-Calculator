@@ -408,10 +408,9 @@ class MainActivity : SimpleActivity() {
         backPress.cancel()
     }
 
-    /** A change of the expression by a key: leaves the history, clears an error, buzzes if wanted, redraws. */
+    /** A real edit leaves the history. Rejected input can still clear an error and redraw. */
     private fun edit(change: () -> Unit) {
-        change()
-        stopBrowsingHistory()
+        if (historyBrowse.applyEdit(input, change)) historyAdapter.selectedPosition = RecyclerView.NO_POSITION
         errorMessage = null
         if (config.vibrateOnButtonPress) {
             binding.root.performHapticFeedback()

@@ -25,6 +25,16 @@ internal class CalculatorHistoryBrowse {
         return CalculatorInput(saved.draft, saved.draftIsResult)
     }
 
+    /** A rejected edit leaves both the recalled entry and the draft intact. */
+    fun applyEdit(input: CalculatorInput, change: () -> Unit): Boolean {
+        val oldText = input.expression
+        val oldResult = input.isResult
+        change()
+        if (input.expression == oldText && input.isResult == oldResult) return false
+        discard()
+        return true
+    }
+
     fun discard() {
         snapshot = null
     }
