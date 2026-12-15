@@ -27,6 +27,7 @@ import org.fossify.math.helpers.BOTTOM_UNIT
 import org.fossify.math.helpers.CONVERTER_INPUT_TOP
 import org.fossify.math.helpers.CONVERTER_VALUE
 import org.fossify.math.helpers.savedConverterInput
+import org.fossify.math.helpers.converterBackMayExit
 import org.fossify.math.helpers.NumberFormatHelper
 import org.fossify.math.helpers.TOP_UNIT
 import org.fossify.math.helpers.converters.Converter
@@ -230,7 +231,12 @@ class ConverterView @JvmOverloads constructor(
         null
     }
 
-    val isEmpty get() = inputText.text.toString() == "0"
+    val canExitWithBack get() = converterBackMayExit(
+        inputText.text.toString(),
+        focusedTop == inputTop,
+        outputText.text.toString(),
+        formatter.bigDecimalToString(BigDecimal.ZERO)
+    )
 
     private fun decimalClicked() {
         var value = inputText.text.toString()

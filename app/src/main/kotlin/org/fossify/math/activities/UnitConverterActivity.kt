@@ -192,7 +192,7 @@ class UnitConverterActivity : SimpleActivity(), ConverterView.OnUnitChangedListe
 
             key.code == KeyEvent.KEYCODE_BACK -> when (presses.back(key, isDown, isRelease, event.repeatCount, event.isCanceled)) {
                 BackAction.HOLD -> typed { converterView.clear() }
-                BackAction.TAP -> if (converterView.isEmpty) finish() else typed { converterView.deleteCharacter() }
+                BackAction.TAP -> if (converterView.canExitWithBack) finish() else typed { converterView.deleteCharacter() }
                 BackAction.NONE -> Unit
             }
 
