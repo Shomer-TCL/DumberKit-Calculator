@@ -198,16 +198,25 @@ object ExpressionEvaluator {
             throw EvaluationException(Reason.TOO_BIG)
         }
 
+        // Keep exact zero and the exponent's sign before converting any fraction to Double.
+        if (base.signum() == 0) {
+            return when {
+                exponent.signum() < 0 -> throw EvaluationException(Reason.DIVISION_BY_ZERO)
+                exponent.signum() == 0 -> BigDecimal.ONE
+                else -> BigDecimal.ZERO
+            }
+        }
+
         val isWhole = exponent.stripTrailingZeros().scale() <= 0
         if (isWhole) {
             val n = exponent.toInt()
             if (n < 0) {
-                if (base.signum() == 0) {
-                    throw EvaluationException(Reason.DIVISION_BY_ZERO)
-                }
                 return BigDecimal.ONE.divide(base.pow(-n, MATH), MATH)
             }
             return base.pow(n, MATH)
+        }
+        if (base.signum() < 0) {
+            throw EvaluationException(Reason.INVALID)
         }
 
         // fractions of a power go through doubles, enough for a phone calculator
