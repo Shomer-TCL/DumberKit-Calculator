@@ -381,7 +381,10 @@ class ConverterView @JvmOverloads constructor(
     fun saveState(): Bundle = Bundle().apply {
         putInt(TOP_UNIT, converter!!.units.indexOf(topUnit!!))
         putInt(BOTTOM_UNIT, converter!!.units.indexOf(bottomUnit!!))
-        putString(CONVERTER_VALUE, inputText.text.toString())
+        val displayValue = inputText.text.toString()
+        putString(CONVERTER_VALUE, displayValue)
+        putString(CONVERTER_PORTABLE_VALUE, formatter.editFormat.portable(displayValue))
+        putString(CONVERTER_EDIT_FORMAT, formatter.editFormat.fingerprint)
         putBoolean(CONVERTER_INPUT_TOP, inputTop)
     }
 
@@ -396,7 +399,11 @@ class ConverterView @JvmOverloads constructor(
 
         inputTop = stored.inputTop
         focusedTop = inputTop
-        inputText.text = stored.value
+        inputText.text = formatter.editFormat.restore(
+            stored.value,
+            state.getString(CONVERTER_PORTABLE_VALUE),
+            state.getString(CONVERTER_EDIT_FORMAT)
+        )
         updateUnits(stored.top, stored.bottom)
     }
 
@@ -454,3 +461,7 @@ class ConverterView @JvmOverloads constructor(
         fun onUnitsChanged(topUnit: Converter.Unit?, bottomUnit: Converter.Unit?)
     }
 }
+
+
+private const val CONVERTER_PORTABLE_VALUE = "converter_portable_value"
+private const val CONVERTER_EDIT_FORMAT = "converter_edit_format"

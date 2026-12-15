@@ -9,6 +9,9 @@ class NumberFormatHelper(
     val groupingSeparator: String = getGroupingSeparator()
 ) {
     private val localizedNegativePrefix = DecimalFormat().negativePrefix
+    internal val editFormat = ConverterEditFormat(
+        decimalSeparator, groupingSeparator, localizedNegativePrefix, DecimalFormatSymbols.getInstance().zeroDigit
+    )
 
     companion object {
         private const val MAX_FRACTION_DIGITS = 15
