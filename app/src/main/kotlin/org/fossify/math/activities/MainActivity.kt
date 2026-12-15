@@ -164,12 +164,14 @@ class MainActivity : SimpleActivity() {
         if (!hasFocus) {
             okHold.cancel()
             equalsPress.cancel()
+            binding.symbolPalette.cancelKeyPress()
         }
     }
 
     override fun onPause() {
         okHold.cancel()
         equalsPress.cancel()
+        binding.symbolPalette.cancelKeyPress()
         super.onPause()
         if (config.preventPhoneFromSleeping) {
             window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
