@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.content.Intent
 import android.os.Bundle
 import android.view.KeyEvent
+import android.view.View
 import android.view.WindowManager
 import org.fossify.commons.extensions.beVisibleIf
 import org.fossify.commons.extensions.getProperTextColor
@@ -12,6 +13,11 @@ import org.fossify.commons.extensions.viewBinding
 import org.fossify.commons.helpers.NavigationIcon
 import org.fossify.math.R
 import org.fossify.math.databinding.ActivityUnitConverterBinding
+import org.fossify.math.dpad.ConverterKeyPresses
+import org.fossify.math.dpad.ConverterKeyPresses.BackAction
+import org.fossify.math.dpad.OkKey
+import org.fossify.math.dpad.isConverterDecimal
+import org.fossify.math.dpad.isOk
 import org.fossify.math.extensions.config
 import org.fossify.math.helpers.CONVERTER_STATE
 import org.fossify.math.helpers.CalculatorInput
@@ -40,7 +46,7 @@ class UnitConverterActivity : SimpleActivity(), ConverterView.OnUnitChangedListe
     private lateinit var converter: Converter
 
     private val starPress = CalculatorKeyPress()
-    private var backHeld = false
+    private val presses = ConverterKeyPresses<View>()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -81,6 +87,8 @@ class UnitConverterActivity : SimpleActivity(), ConverterView.OnUnitChangedListe
             row.setOnFocusChangeListener { _, hasFocus ->
                 if (hasFocus) {
                     converterView.setInputRow(row == converterView.topUnitRow)
+                } else {
+                    presses.cancel()
                 }
             }
         }
@@ -110,6 +118,7 @@ class UnitConverterActivity : SimpleActivity(), ConverterView.OnUnitChangedListe
     }
 
     override fun onPause() {
+        presses.cancel()
         super.onPause()
         if (config.preventPhoneFromSleeping) {
             window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -118,7 +127,10 @@ class UnitConverterActivity : SimpleActivity(), ConverterView.OnUnitChangedListe
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
-        if (!hasFocus) starPress.cancel()
+        if (!hasFocus) {
+            starPress.cancel()
+            presses.cancel()
+        }
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -143,54 +155,57 @@ class UnitConverterActivity : SimpleActivity(), ConverterView.OnUnitChangedListe
         val isFirstDown = isDown && event.repeatCount == 0
         val isRelease = event.action == KeyEvent.ACTION_UP
         val isUp = isRelease && !event.isCanceled
-        val isTopRowFocused = currentFocus != converterView.bottomUnitRow
+        val focused = currentFocus
+        val isTopRowFocused = focused != converterView.bottomUnitRow
+        val key = OkKey(event.keyCode, event.deviceId, event.downTime)
+        if (isFirstDown) presses.firstKeyDown(key.code)
 
-        when (val keyCode = event.keyCode) {
-            in KeyEvent.KEYCODE_0..KeyEvent.KEYCODE_9 -> {
-                if (isFirstDown) typed { converterView.typeDigit(keyCode - KeyEvent.KEYCODE_0) }
+        when {
+            key.code in KeyEvent.KEYCODE_0..KeyEvent.KEYCODE_9 -> {
+                if (isFirstDown) typed { converterView.typeDigit(key.code - KeyEvent.KEYCODE_0) }
             }
 
-            in KeyEvent.KEYCODE_NUMPAD_0..KeyEvent.KEYCODE_NUMPAD_9 -> {
-                if (isFirstDown) typed { converterView.typeDigit(keyCode - KeyEvent.KEYCODE_NUMPAD_0) }
+            key.code in KeyEvent.KEYCODE_NUMPAD_0..KeyEvent.KEYCODE_NUMPAD_9 -> {
+                if (isFirstDown) typed { converterView.typeDigit(key.code - KeyEvent.KEYCODE_NUMPAD_0) }
             }
 
-            KeyEvent.KEYCODE_POUND, KeyEvent.KEYCODE_PERIOD, KeyEvent.KEYCODE_COMMA, KeyEvent.KEYCODE_NUMPAD_DOT -> {
+            isConverterDecimal(key.code) -> {
                 if (isFirstDown) typed { converterView.typeDecimalPoint() }
             }
 
-            KeyEvent.KEYCODE_STAR -> when (starPress.accept(isDown, isRelease, event.repeatCount, event.isCanceled)) {
+            key.code == KeyEvent.KEYCODE_STAR -> when (starPress.accept(isDown, isRelease, event.repeatCount, event.isCanceled)) {
                 Result.HOLD -> if (canBeNegative()) typed { converterView.toggleNegative() } else Unit
                 Result.TAP -> typed { converterView.switch() }
                 Result.NONE -> Unit
             }
 
-            KeyEvent.KEYCODE_MINUS, KeyEvent.KEYCODE_NUMPAD_SUBTRACT -> {
+            key.code == KeyEvent.KEYCODE_MINUS || key.code == KeyEvent.KEYCODE_NUMPAD_SUBTRACT -> {
                 if (isFirstDown && canBeNegative()) typed { converterView.toggleNegative() }
             }
 
-            KeyEvent.KEYCODE_BACK -> when {
-                isFirstDown -> backHeld = false
-                isDown && !backHeld -> {
-                    backHeld = true
-                    typed { converterView.clear() }
-                }
-                isUp && !backHeld -> if (converterView.isEmpty) finish() else typed { converterView.deleteCharacter() }
+            key.code == KeyEvent.KEYCODE_BACK -> when (presses.back(key, isDown, isRelease, event.repeatCount, event.isCanceled)) {
+                BackAction.HOLD -> typed { converterView.clear() }
+                BackAction.TAP -> if (converterView.isEmpty) finish() else typed { converterView.deleteCharacter() }
+                BackAction.NONE -> Unit
             }
 
-            KeyEvent.KEYCODE_DEL -> if (isDown) typed { converterView.deleteCharacter() }
+            key.code == KeyEvent.KEYCODE_DEL -> if (isDown) typed { converterView.deleteCharacter() }
 
-            KeyEvent.KEYCODE_DPAD_LEFT -> if (isDown) converterView.changeUnit(isTopRowFocused, -1)
-            KeyEvent.KEYCODE_DPAD_RIGHT -> if (isDown) converterView.changeUnit(isTopRowFocused, 1)
+            key.code == KeyEvent.KEYCODE_DPAD_LEFT -> if (isDown) converterView.changeUnit(isTopRowFocused, -1)
+            key.code == KeyEvent.KEYCODE_DPAD_RIGHT -> if (isDown) converterView.changeUnit(isTopRowFocused, 1)
 
-            KeyEvent.KEYCODE_DPAD_UP -> if (isDown) converterView.topUnitRow.requestFocus()
-            KeyEvent.KEYCODE_DPAD_DOWN -> if (isDown) converterView.bottomUnitRow.requestFocus()
+            key.code == KeyEvent.KEYCODE_DPAD_UP -> if (isDown) converterView.topUnitRow.requestFocus()
+            key.code == KeyEvent.KEYCODE_DPAD_DOWN -> if (isDown) converterView.bottomUnitRow.requestFocus()
 
-            KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER -> {
-                if (isUp) converterView.openUnitList(isTopRowFocused)
+            isOk(key.code) -> {
+                val unitRow = focused?.takeIf { it === converterView.topUnitRow || it === converterView.bottomUnitRow }
+                if (presses.choose(key, unitRow, isDown, isRelease, event.repeatCount, event.isCanceled)) {
+                    converterView.openUnitList(isTopRowFocused)
+                }
             }
 
             // the Flip 2 has no Menu key, the left soft key opens the menu instead
-            KeyEvent.KEYCODE_MENU, KeyEvent.KEYCODE_SOFT_LEFT -> if (isUp) showMenu()
+            key.code == KeyEvent.KEYCODE_MENU || key.code == KeyEvent.KEYCODE_SOFT_LEFT -> if (isUp) showMenu()
 
             else -> return super.dispatchKeyEvent(event)
         }
