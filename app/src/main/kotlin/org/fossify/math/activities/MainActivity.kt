@@ -29,7 +29,6 @@ import org.fossify.commons.extensions.toast
 import org.fossify.commons.extensions.updateTextColors
 import org.fossify.commons.extensions.viewBinding
 import org.fossify.commons.helpers.NavigationIcon
-import org.fossify.commons.helpers.ensureBackgroundThread
 import org.fossify.math.BuildConfig
 import org.fossify.math.R
 import org.fossify.math.adapters.HistoryAdapter
@@ -95,6 +94,7 @@ class MainActivity : SimpleActivity() {
     /** What was typed before ↑ started going through the history, back on ↓ past the newest entry. */
     private val historyBrowse = CalculatorHistoryBrowse()
     private val historyLoads = AtomicLong()
+    private var historyOwner = 0L
 
     // Track each physical press so a held or canceled key never also performs the tap.
     private val starPress = CalculatorKeyPress()
@@ -102,6 +102,7 @@ class MainActivity : SimpleActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        historyOwner = CalculatorDatabase.claimHistoryOwner()
         setContentView(binding.root)
         appLaunched(BuildConfig.APPLICATION_ID)
         // a margin, not padding: the tabs have a fixed height, padding squeezed them under the navigation bar
@@ -157,6 +158,7 @@ class MainActivity : SimpleActivity() {
 
     override fun onResume() {
         super.onResume()
+        if (!CalculatorDatabase.ownsHistory(historyOwner)) historyOwner = CalculatorDatabase.claimHistoryOwner()
         setupTopAppBar(binding.mainAppbar, NavigationIcon.None)
         dpadCompactTopBar(binding.mainAppbar, null)
         updateTextColors(binding.mainHolder)
@@ -197,14 +199,11 @@ class MainActivity : SimpleActivity() {
 
     override fun onDestroy() {
         super.onDestroy()
-        if (isFinishing) {
-            // closed (Back on an empty calculator): nothing of it stays stored
+        if (isFinishing && CalculatorDatabase.ownsHistory(historyOwner)) {
+            // Only the current calculator may clear the tape or expression at exit.
             clearStoredHistory()
             config.dpadExpression = ""
             config.dpadExpressionIsResult = false
-        }
-        if (!isChangingConfigurations) {
-            CalculatorDatabase.destroyInstance()
         }
     }
 
@@ -508,7 +507,7 @@ class MainActivity : SimpleActivity() {
 
     private fun loadHistory(scrollToEnd: Boolean = true) {
         val generation = historyLoads.incrementAndGet()
-        ensureBackgroundThread {
+        CalculatorDatabase.enqueueHistory {
             // the newest come first from the database, the screen shows them like a paper tape: newest at the bottom
             val items = calculatorDB.getHistory().reversed()
             Handler(Looper.getMainLooper()).post {
@@ -545,7 +544,8 @@ class MainActivity : SimpleActivity() {
             return
         }
 
-        ensureBackgroundThread {
+        if (!CalculatorDatabase.ownsHistory(historyOwner)) return
+        CalculatorDatabase.enqueueHistory {
             calculatorDB.insertOrUpdate(History(id = null, formula = formula, result = result, timestamp = System.currentTimeMillis()))
             loadHistory()
         }
@@ -554,7 +554,7 @@ class MainActivity : SimpleActivity() {
     /** The history is kept only while the app is open. */
     private fun clearStoredHistory() {
         val context = applicationContext
-        ensureBackgroundThread {
+        CalculatorDatabase.enqueueHistory {
             context.calculatorDB.deleteHistory()
             if (!isDestroyed) {
                 loadHistory()
@@ -563,8 +563,10 @@ class MainActivity : SimpleActivity() {
     }
 
     private fun clearHistory() {
+        val owner = historyOwner
         ConfirmationDialog(this, getString(R.string.dpad_clear_history_question)) {
-            ensureBackgroundThread {
+            if (!CalculatorDatabase.ownsHistory(owner) || isFinishing || isDestroyed) return@ConfirmationDialog
+            CalculatorDatabase.enqueueHistory {
                 calculatorDB.deleteHistory()
                 loadHistory()
                 runOnUiThread { toast(R.string.history_cleared) }
