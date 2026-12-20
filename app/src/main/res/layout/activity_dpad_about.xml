@@ -1,113 +1,149 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- Own "About" screen: app name, version, keypad shortcuts and license, readable with up/down only -->
-<androidx.coordinatorlayout.widget.CoordinatorLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:app="http://schemas.android.com/apk/res-auto"
-    android:id="@+id/about_coordinator"
-    android:layout_width="match_parent"
-    android:layout_height="match_parent">
+package org.fossify.math.pages
 
-    <org.fossify.commons.views.MyAppBarLayout
-        android:id="@+id/about_appbar"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content">
+import android.content.Intent
+import android.view.View
+import android.view.ViewGroup
+import org.fossify.commons.activities.CustomizationActivity
+import org.fossify.commons.extensions.beGone
+import org.fossify.commons.extensions.beVisible
+import org.fossify.commons.extensions.beVisibleIf
+import org.fossify.commons.extensions.getProperPrimaryColor
+import org.fossify.commons.extensions.updateTextColors
+import org.fossify.commons.helpers.APP_ICON_IDS
+import org.fossify.commons.helpers.APP_LAUNCHER_NAME
+import org.fossify.commons.helpers.isTiramisuPlus
+import org.fossify.math.activities.SimpleActivity
+import org.fossify.math.databinding.PageSettingsBinding
+import org.fossify.math.extensions.config
+import org.fossify.math.extensions.launchChangeAppLanguageIntent
+import org.fossify.math.helpers.applyDpadFocusHighlight
+import org.fossify.math.helpers.applyTouchInputSetting
+import java.util.Locale
+import kotlin.system.exitProcess
 
-        <com.google.android.material.appbar.MaterialToolbar
-            android:id="@+id/about_toolbar"
-            android:layout_width="match_parent"
-            android:layout_height="?attr/actionBarSize"
-            android:background="@color/color_primary"
-            app:title="@string/about"
-            app:titleTextAppearance="@style/AppTheme.ActionBar.TitleTextStyle" />
+/** The "Nastavenia" tab: Fossify's settings as plain rows for the keys (the original screen was Compose, for touch). */
+class SettingsPage(
+    private val activity: SimpleActivity,
+    private val binding: PageSettingsBinding,
+    private val keepScreenOnChanged: (Boolean) -> Unit
+) {
+    private val config get() = activity.config
+    private val rows = ArrayList<View>()
 
-    </org.fossify.commons.views.MyAppBarLayout>
+    init {
+        // the rows become clickable when their actions are set, only then they can be found
+        refresh()
+        fun collect(view: View) {
+            if (view.isClickable && view.id != View.NO_ID && activity.resources.getResourceEntryName(view.id).endsWith("_holder")) {
+                rows.add(view)
+                return
+            }
+            if (view is ViewGroup) {
+                for (i in 0 until view.childCount) {
+                    collect(view.getChildAt(i))
+                }
+            }
+        }
+        collect(binding.settingsHolder)
+        rows.forEach {
+            it.isFocusable = true
+            it.applyDpadFocusHighlight()
+        }
+    }
 
-    <androidx.core.widget.NestedScrollView
-        android:id="@+id/about_nested_scrollview"
-        android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:focusable="true"
-        android:focusableInTouchMode="true"
-        android:scrollbars="vertical"
-        app:layout_behavior="@string/appbar_scrolling_view_behavior">
+    /** Values and colors again, they can change in the screens opened from here. */
+    fun refresh() {
+        setupCustomizeColors()
+        setupTouchInput()
+        setupUseEnglish()
+        setupLanguage()
+        setupShowKeyHints()
+        setupVibrate()
+        setupPreventPhoneFromSleeping()
+        activity.updateTextColors(binding.settingsHolder)
+        arrayOf(binding.settingsColorCustomizationSectionLabel, binding.settingsGeneralSettingsLabel).forEach {
+            it.setTextColor(activity.getProperPrimaryColor())
+        }
+    }
 
-        <LinearLayout
-            android:id="@+id/about_holder"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:padding="@dimen/activity_margin">
+    /** The focused row, or the first one when the tab is opened. */
+    fun focus() {
+        val focused = activity.currentFocus
+        if (focused == null || focused !in rows || !focused.isShown) {
+            binding.settingsNestedScrollview.scrollTo(0, 0)
+            rows.firstOrNull { it.isShown }?.requestFocusFromTouch()
+        }
+    }
 
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:gravity="center_vertical"
-                android:orientation="horizontal">
+    /**
+     * Commons' own way in locks the customization behind a "get the Pro version" dialog for apps with a package name
+     * not its own; this app has its own name on purpose, so the screen is opened directly. The light, dark and
+     * system themes are picked there.
+     */
+    private fun setupCustomizeColors() {
+        binding.settingsColorCustomizationHolder.setOnClickListener {
+            Intent(activity.applicationContext, CustomizationActivity::class.java).apply {
+                putExtra(APP_ICON_IDS, activity.getAppIconIDs())
+                putExtra(APP_LAUNCHER_NAME, activity.getAppLauncherName())
+                activity.startActivity(this)
+            }
+        }
+    }
 
-                <ImageView
-                    android:id="@+id/about_icon"
-                    android:layout_width="56dp"
-                    android:layout_height="56dp"
-                    android:layout_marginEnd="@dimen/activity_margin"
-                    android:contentDescription="@null" />
+    private fun setupTouchInput() {
+        binding.settingsTouchInput.isChecked = config.dpadTouchEnabled
+        binding.settingsTouchInputHolder.setOnClickListener {
+            binding.settingsTouchInput.toggle()
+            config.dpadTouchEnabled = binding.settingsTouchInput.isChecked
+            activity.applyTouchInputSetting()
+        }
+    }
 
-                <LinearLayout
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:orientation="vertical">
+    private fun setupUseEnglish() {
+        binding.settingsUseEnglishHolder.beVisibleIf((config.wasUseEnglishToggled || Locale.getDefault().language != "en") && !isTiramisuPlus())
+        binding.settingsUseEnglish.isChecked = config.useEnglish
+        binding.settingsUseEnglishHolder.setOnClickListener {
+            binding.settingsUseEnglish.toggle()
+            config.useEnglish = binding.settingsUseEnglish.isChecked
+            exitProcess(0)
+        }
+    }
 
-                    <org.fossify.commons.views.MyTextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="@string/dpad_about_app_name"
-                        android:textSize="@dimen/big_text_size"
-                        android:textStyle="bold" />
+    private fun setupLanguage() {
+        binding.settingsLanguage.text = Locale.getDefault().displayLanguage
+        if (isTiramisuPlus()) {
+            binding.settingsLanguageHolder.beVisible()
+            binding.settingsLanguageHolder.setOnClickListener {
+                activity.launchChangeAppLanguageIntent()
+            }
+        } else {
+            binding.settingsLanguageHolder.beGone()
+        }
+    }
 
-                    <org.fossify.commons.views.MyTextView
-                        android:id="@+id/about_version"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:alpha="0.7"
-                        android:textSize="@dimen/normal_text_size" />
-                </LinearLayout>
-            </LinearLayout>
+    private fun setupShowKeyHints() {
+        binding.settingsShowKeyHints.isChecked = config.dpadShowKeyHints
+        binding.settingsShowKeyHintsHolder.setOnClickListener {
+            binding.settingsShowKeyHints.toggle()
+            config.dpadShowKeyHints = binding.settingsShowKeyHints.isChecked
+        }
+    }
 
-            <org.fossify.commons.views.MyTextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="@dimen/activity_margin"
-                android:text="@string/dpad_about_description"
-                android:textSize="@dimen/normal_text_size" />
+    private fun setupVibrate() {
+        binding.settingsVibrate.isChecked = config.vibrateOnButtonPress
+        binding.settingsVibrateHolder.setOnClickListener {
+            binding.settingsVibrate.toggle()
+            config.vibrateOnButtonPress = binding.settingsVibrate.isChecked
+        }
+    }
 
-            <TextView
-                android:id="@+id/about_shortcuts_label"
-                style="@style/MaterialSectionLabelStyle"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="0dp"
-                android:layout_marginTop="@dimen/medium_margin"
-                android:text="@string/dpad_about_shortcuts" />
-
-            <LinearLayout
-                android:id="@+id/about_shortcuts"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="vertical" />
-
-            <TextView
-                android:id="@+id/about_license_label"
-                style="@style/MaterialSectionLabelStyle"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="0dp"
-                android:layout_marginTop="@dimen/medium_margin"
-                android:text="@string/dpad_about_license_title" />
-
-            <org.fossify.commons.views.MyTextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="@string/dpad_about_license"
-                android:textSize="@dimen/normal_text_size" />
-        </LinearLayout>
-    </androidx.core.widget.NestedScrollView>
-</androidx.coordinatorlayout.widget.CoordinatorLayout>
+    private fun setupPreventPhoneFromSleeping() {
+        binding.settingsPreventPhoneFromSleeping.isChecked = config.preventPhoneFromSleeping
+        binding.settingsPreventPhoneFromSleepingHolder.setOnClickListener {
+            binding.settingsPreventPhoneFromSleeping.toggle()
+            val enabled = binding.settingsPreventPhoneFromSleeping.isChecked
+            config.preventPhoneFromSleeping = enabled
+            keepScreenOnChanged(enabled)
+        }
+    }
+}

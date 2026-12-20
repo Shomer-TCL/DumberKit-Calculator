@@ -1,118 +1,149 @@
-package org.fossify.math.activities
+package org.fossify.math.pages
 
-import android.graphics.Typeface
-import android.os.Bundle
-import android.view.Gravity
-import android.view.KeyEvent
-import android.widget.LinearLayout
-import org.fossify.math.BuildConfig
-import org.fossify.math.R
-import org.fossify.math.databinding.ActivityDpadAboutBinding
-import org.fossify.math.dpad.pageStep
-import org.fossify.math.helpers.dpadCompactTopBar
-import org.fossify.commons.extensions.baseConfig
-import org.fossify.commons.extensions.getAppIconColors
+import android.content.Intent
+import android.view.View
+import android.view.ViewGroup
+import org.fossify.commons.activities.CustomizationActivity
+import org.fossify.commons.extensions.beGone
+import org.fossify.commons.extensions.beVisible
+import org.fossify.commons.extensions.beVisibleIf
 import org.fossify.commons.extensions.getProperPrimaryColor
 import org.fossify.commons.extensions.updateTextColors
-import org.fossify.commons.extensions.viewBinding
-import org.fossify.commons.helpers.NavigationIcon
-import org.fossify.commons.views.MyTextView
+import org.fossify.commons.helpers.APP_ICON_IDS
+import org.fossify.commons.helpers.APP_LAUNCHER_NAME
+import org.fossify.commons.helpers.isTiramisuPlus
+import org.fossify.math.activities.SimpleActivity
+import org.fossify.math.databinding.PageSettingsBinding
+import org.fossify.math.extensions.config
+import org.fossify.math.extensions.launchChangeAppLanguageIntent
+import org.fossify.math.helpers.applyDpadFocusHighlight
+import org.fossify.math.helpers.applyTouchInputSetting
+import java.util.Locale
+import kotlin.system.exitProcess
 
-/** App name, version, the keypad shortcuts of each screen and the license; the arrows scroll the page. */
-class DpadAboutActivity : SimpleActivity() {
-    private val binding by viewBinding(ActivityDpadAboutBinding::inflate)
+/** The "Nastavenia" tab: Fossify's settings as plain rows for the keys (the original screen was Compose, for touch). */
+class SettingsPage(
+    private val activity: SimpleActivity,
+    private val binding: PageSettingsBinding,
+    private val keepScreenOnChanged: (Boolean) -> Unit
+) {
+    private val config get() = activity.config
+    private val rows = ArrayList<View>()
 
-    /** Screen title, then its (key, action) rows. */
-    private val shortcuts = listOf(
-        R.string.dpad_about_tabs to listOf(
-            R.string.dpad_key_left_right to R.string.dpad_key_calc_left_action,
-            R.string.dpad_key_back to R.string.dpad_key_tabs_back_action
-        ),
-        R.string.app_launcher_name to listOf(
-            R.string.dpad_key_digits to R.string.dpad_key_calc_digits_action,
-            R.string.dpad_key_star to R.string.dpad_key_calc_star_action,
-            R.string.dpad_key_star_hold to R.string.dpad_key_calc_star_hold_action,
-            R.string.dpad_key_pound to R.string.dpad_key_calc_pound_action,
-            R.string.dpad_key_ok to R.string.dpad_key_calc_ok_action,
-            R.string.dpad_key_back to R.string.dpad_key_calc_back_action,
-            R.string.dpad_key_back_hold to R.string.dpad_key_calc_back_hold_action,
-            R.string.dpad_key_up_down to R.string.dpad_key_calc_up_down_action,
-            R.string.dpad_key_menu to R.string.dpad_key_calc_menu_action
-        ),
-        R.string.unit_converter to listOf(
-            R.string.dpad_key_digits to R.string.dpad_key_converter_digits_action,
-            R.string.dpad_key_pound to R.string.dpad_key_calc_pound_action,
-            R.string.dpad_key_up_down to R.string.dpad_key_converter_up_down_action,
-            R.string.dpad_key_left_right to R.string.dpad_key_converter_left_right_action,
-            R.string.dpad_key_ok to R.string.dpad_key_converter_ok_action,
-            R.string.dpad_key_star to R.string.dpad_key_converter_star_action,
-            R.string.dpad_key_star_hold to R.string.dpad_key_converter_star_hold_action,
-            R.string.dpad_key_back to R.string.dpad_key_converter_back_action,
-            R.string.dpad_key_back_hold to R.string.dpad_key_converter_back_hold_action
-        )
-    )
-
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-        setContentView(binding.root)
-        // a margin, not padding: Android's scroll views ignore their padding when they scroll to the focused row, the
-        // last rows ended up under the navigation bar
-        setupEdgeToEdge(moveBottomSystem = listOf(binding.aboutNestedScrollview))
-
-        binding.aboutVersion.text = getString(R.string.dpad_about_version, BuildConfig.VERSION_NAME)
-        // the icon in the color picked in the settings (the app's own default icon is the plain green one)
-        binding.aboutIcon.setImageResource(
-            getAppIconIDs().getOrNull(getAppIconColors().indexOf(baseConfig.appIconColor)) ?: R.mipmap.ic_launcher_blue
-        )
-        addShortcuts()
-    }
-
-    override fun onResume() {
-        super.onResume()
-        setupTopAppBar(binding.aboutAppbar, NavigationIcon.None)
-        dpadCompactTopBar(binding.aboutAppbar, binding.aboutNestedScrollview)
-        updateTextColors(binding.aboutHolder)
-        listOf(binding.aboutShortcutsLabel, binding.aboutLicenseLabel).forEach { it.setTextColor(getProperPrimaryColor()) }
-        binding.aboutNestedScrollview.requestFocus()
-    }
-
-    /** ↑/↓ scroll the page one fixed step (about 60 dp) at a time. */
-    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
-        return binding.aboutNestedScrollview.pageStep(event) || super.dispatchKeyEvent(event)
-    }
-
-    private fun addShortcuts() {
-        val keyWidth = resources.getDimensionPixelSize(R.dimen.dpad_about_key_width)
-        val smallMargin = resources.getDimensionPixelSize(org.fossify.commons.R.dimen.small_margin)
-        val sectionMargin = resources.getDimensionPixelSize(org.fossify.commons.R.dimen.medium_margin)
-        shortcuts.forEach { (screen, keys) ->
-            binding.aboutShortcuts.addView(MyTextView(this).apply {
-                setText(screen)
-                textSize = 15f
-                setTypeface(typeface, Typeface.BOLD)
-                setPadding(0, sectionMargin, 0, 0)
-            })
-
-            keys.forEach { (key, action) ->
-                val row = LinearLayout(this).apply {
-                    orientation = LinearLayout.HORIZONTAL
-                    setPadding(0, smallMargin, 0, 0)
-                }
-
-                row.addView(MyTextView(this).apply {
-                    setText(key)
-                    textSize = 15f
-                    alpha = 0.8f
-                    gravity = Gravity.START
-                }, LinearLayout.LayoutParams(keyWidth, LinearLayout.LayoutParams.WRAP_CONTENT))
-
-                row.addView(MyTextView(this).apply {
-                    setText(action)
-                    textSize = 15f
-                }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-
-                binding.aboutShortcuts.addView(row)
+    init {
+        // the rows become clickable when their actions are set, only then they can be found
+        refresh()
+        fun collect(view: View) {
+            if (view.isClickable && view.id != View.NO_ID && activity.resources.getResourceEntryName(view.id).endsWith("_holder")) {
+                rows.add(view)
+                return
             }
+            if (view is ViewGroup) {
+                for (i in 0 until view.childCount) {
+                    collect(view.getChildAt(i))
+                }
+            }
+        }
+        collect(binding.settingsHolder)
+        rows.forEach {
+            it.isFocusable = true
+            it.applyDpadFocusHighlight()
+        }
+    }
+
+    /** Values and colors again, they can change in the screens opened from here. */
+    fun refresh() {
+        setupCustomizeColors()
+        setupTouchInput()
+        setupUseEnglish()
+        setupLanguage()
+        setupShowKeyHints()
+        setupVibrate()
+        setupPreventPhoneFromSleeping()
+        activity.updateTextColors(binding.settingsHolder)
+        arrayOf(binding.settingsColorCustomizationSectionLabel, binding.settingsGeneralSettingsLabel).forEach {
+            it.setTextColor(activity.getProperPrimaryColor())
+        }
+    }
+
+    /** The focused row, or the first one when the tab is opened. */
+    fun focus() {
+        val focused = activity.currentFocus
+        if (focused == null || focused !in rows || !focused.isShown) {
+            binding.settingsNestedScrollview.scrollTo(0, 0)
+            rows.firstOrNull { it.isShown }?.requestFocusFromTouch()
+        }
+    }
+
+    /**
+     * Commons' own way in locks the customization behind a "get the Pro version" dialog for apps with a package name
+     * not its own; this app has its own name on purpose, so the screen is opened directly. The light, dark and
+     * system themes are picked there.
+     */
+    private fun setupCustomizeColors() {
+        binding.settingsColorCustomizationHolder.setOnClickListener {
+            Intent(activity.applicationContext, CustomizationActivity::class.java).apply {
+                putExtra(APP_ICON_IDS, activity.getAppIconIDs())
+                putExtra(APP_LAUNCHER_NAME, activity.getAppLauncherName())
+                activity.startActivity(this)
+            }
+        }
+    }
+
+    private fun setupTouchInput() {
+        binding.settingsTouchInput.isChecked = config.dpadTouchEnabled
+        binding.settingsTouchInputHolder.setOnClickListener {
+            binding.settingsTouchInput.toggle()
+            config.dpadTouchEnabled = binding.settingsTouchInput.isChecked
+            activity.applyTouchInputSetting()
+        }
+    }
+
+    private fun setupUseEnglish() {
+        binding.settingsUseEnglishHolder.beVisibleIf((config.wasUseEnglishToggled || Locale.getDefault().language != "en") && !isTiramisuPlus())
+        binding.settingsUseEnglish.isChecked = config.useEnglish
+        binding.settingsUseEnglishHolder.setOnClickListener {
+            binding.settingsUseEnglish.toggle()
+            config.useEnglish = binding.settingsUseEnglish.isChecked
+            exitProcess(0)
+        }
+    }
+
+    private fun setupLanguage() {
+        binding.settingsLanguage.text = Locale.getDefault().displayLanguage
+        if (isTiramisuPlus()) {
+            binding.settingsLanguageHolder.beVisible()
+            binding.settingsLanguageHolder.setOnClickListener {
+                activity.launchChangeAppLanguageIntent()
+            }
+        } else {
+            binding.settingsLanguageHolder.beGone()
+        }
+    }
+
+    private fun setupShowKeyHints() {
+        binding.settingsShowKeyHints.isChecked = config.dpadShowKeyHints
+        binding.settingsShowKeyHintsHolder.setOnClickListener {
+            binding.settingsShowKeyHints.toggle()
+            config.dpadShowKeyHints = binding.settingsShowKeyHints.isChecked
+        }
+    }
+
+    private fun setupVibrate() {
+        binding.settingsVibrate.isChecked = config.vibrateOnButtonPress
+        binding.settingsVibrateHolder.setOnClickListener {
+            binding.settingsVibrate.toggle()
+            config.vibrateOnButtonPress = binding.settingsVibrate.isChecked
+        }
+    }
+
+    private fun setupPreventPhoneFromSleeping() {
+        binding.settingsPreventPhoneFromSleeping.isChecked = config.preventPhoneFromSleeping
+        binding.settingsPreventPhoneFromSleepingHolder.setOnClickListener {
+            binding.settingsPreventPhoneFromSleeping.toggle()
+            val enabled = binding.settingsPreventPhoneFromSleeping.isChecked
+            config.preventPhoneFromSleeping = enabled
+            keepScreenOnChanged(enabled)
         }
     }
 }

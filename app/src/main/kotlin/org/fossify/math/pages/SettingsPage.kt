@@ -12,7 +12,6 @@ import org.fossify.commons.extensions.updateTextColors
 import org.fossify.commons.helpers.APP_ICON_IDS
 import org.fossify.commons.helpers.APP_LAUNCHER_NAME
 import org.fossify.commons.helpers.isTiramisuPlus
-import org.fossify.math.activities.DpadAboutActivity
 import org.fossify.math.activities.SimpleActivity
 import org.fossify.math.databinding.PageSettingsBinding
 import org.fossify.math.extensions.config
@@ -61,7 +60,6 @@ class SettingsPage(
         setupShowKeyHints()
         setupVibrate()
         setupPreventPhoneFromSleeping()
-        setupAbout()
         activity.updateTextColors(binding.settingsHolder)
         arrayOf(binding.settingsColorCustomizationSectionLabel, binding.settingsGeneralSettingsLabel).forEach {
             it.setTextColor(activity.getProperPrimaryColor())
@@ -146,12 +144,6 @@ class SettingsPage(
             val enabled = binding.settingsPreventPhoneFromSleeping.isChecked
             config.preventPhoneFromSleeping = enabled
             keepScreenOnChanged(enabled)
-        }
-    }
-
-    private fun setupAbout() {
-        binding.settingsAboutHolder.setOnClickListener {
-            activity.startActivity(Intent(activity, DpadAboutActivity::class.java))
         }
     }
 }
