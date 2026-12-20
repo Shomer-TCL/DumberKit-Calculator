@@ -8,10 +8,10 @@ import android.os.Looper
 import android.util.TypedValue
 import android.view.KeyEvent
 import android.view.ViewGroup
-import android.view.WindowManager
 import androidx.core.content.ContextCompat
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
+import java.util.concurrent.atomic.AtomicLong
 import me.grantland.widget.AutofitHelper
 import org.fossify.commons.dialogs.ConfirmationDialog
 import org.fossify.commons.databinding.BottomTablayoutItemBinding
@@ -29,7 +29,6 @@ import org.fossify.commons.extensions.toast
 import org.fossify.commons.extensions.updateTextColors
 import org.fossify.commons.extensions.viewBinding
 import org.fossify.commons.helpers.NavigationIcon
-import org.fossify.commons.helpers.ensureBackgroundThread
 import org.fossify.math.BuildConfig
 import org.fossify.math.R
 import org.fossify.math.adapters.HistoryAdapter
@@ -38,7 +37,15 @@ import org.fossify.math.databinding.ActivityMainBinding
 import org.fossify.math.views.SymbolPalette
 import org.fossify.math.extensions.calculatorDB
 import org.fossify.math.extensions.config
+import org.fossify.math.helpers.ScreenAwake
+import org.fossify.math.helpers.setCalculatorKeepScreenOn
+import org.fossify.math.helpers.CalculatorHistoryBrowse
 import org.fossify.math.helpers.CalculatorInput
+import org.fossify.math.helpers.CalculatorErrorState
+import org.fossify.math.helpers.conversionHandoff
+import org.fossify.math.helpers.CalculatorKeyPress
+import org.fossify.math.helpers.CalculatorKeyPress.Result
+import org.fossify.math.helpers.historyTarget
 import org.fossify.math.helpers.ExpressionDisplay
 import org.fossify.math.helpers.ExpressionEvaluator
 import org.fossify.math.helpers.ExpressionEvaluator.EvaluationException
@@ -47,8 +54,13 @@ import org.fossify.math.helpers.dpadCompactTopBar
 import org.fossify.math.helpers.getDecimalSeparator
 import org.fossify.math.helpers.dpadPopupMenu
 import org.fossify.math.models.History
+import org.fossify.math.dpad.EqualsPress
+import org.fossify.math.dpad.MenuPress
 import org.fossify.math.dpad.OkHold
+import org.fossify.math.dpad.OkKey
 import org.fossify.math.dpad.enclosingPage
+import org.fossify.math.dpad.isEqualsShortcut
+import org.fossify.math.dpad.isMenuShortcut
 import org.fossify.math.dpad.pageStep
 import org.fossify.math.dpad.wrapIndex
 import org.fossify.math.pages.SettingsPage
@@ -64,6 +76,7 @@ import org.fossify.math.pages.UnitTypesPage
  * calculator.
  */
 class MainActivity : SimpleActivity() {
+    private val screenAwake = ScreenAwake { window.setCalculatorKeepScreenOn(it) }
     private val binding by viewBinding(ActivityMainBinding::inflate)
     private val historyAdapter = HistoryAdapter()
     private var input = CalculatorInput()
@@ -72,25 +85,30 @@ class MainActivity : SimpleActivity() {
     private lateinit var settingsPage: SettingsPage
     private var currentTab = TAB_CALCULATOR
     private val okHold = OkHold()
+    private val equalsPress = EqualsPress()
+    private val menuPress = MenuPress()
 
     /** Error shown in place of the preview after OK, until the next key. */
-    private var errorMessage: String? = null
+    private var errorState: CalculatorErrorState? = null
 
     /** What was typed before ↑ started going through the history, back on ↓ past the newest entry. */
-    private var draftBeforeHistory: CalculatorInput? = null
+    private val historyBrowse = CalculatorHistoryBrowse()
+    private val historyLoads = AtomicLong()
+    private var historyOwner = 0L
 
-    // a long press of '*' or Back does something else than a short one, so both act on key up
-    private var starHeld = false
-    private var backHeld = false
+    // Track each physical press so a held or canceled key never also performs the tap.
+    private val starPress = CalculatorKeyPress()
+    private val backPress = CalculatorKeyPress()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        historyOwner = CalculatorDatabase.claimHistoryOwner()
         setContentView(binding.root)
         appLaunched(BuildConfig.APPLICATION_ID)
         // a margin, not padding: the tabs have a fixed height, padding squeezed them under the navigation bar
         setupEdgeToEdge(moveBottomSystem = listOf(binding.mainTabsHolder))
         unitTypesPage = UnitTypesPage(this, binding.unitTypesPage)
-        settingsPage = SettingsPage(this, binding.settingsPage)
+        settingsPage = SettingsPage(this, binding.settingsPage, screenAwake::changed)
         setupTabs()
         showTab((savedInstanceState?.getInt(CURRENT_TAB) ?: TAB_CALCULATOR).coerceIn(TAB_ICONS.indices))
 
@@ -101,6 +119,21 @@ class MainActivity : SimpleActivity() {
             config.dpadExpressionIsResult = false
         }
         input = CalculatorInput(config.dpadExpression, config.dpadExpressionIsResult)
+        errorState = savedInstanceState?.getBundle(EDITOR_ERROR)?.let { saved ->
+            CalculatorErrorState.restore(
+                saved.getString(ERROR_REASON), saved.getString(ERROR_EXPRESSION),
+                saved.getBoolean(ERROR_WAS_RESULT).takeIf { saved.containsKey(ERROR_WAS_RESULT) },
+                input
+            )
+        }
+        savedInstanceState?.getBundle(HISTORY_BROWSE)?.let { saved ->
+            val draft = saved.getString(HISTORY_DRAFT) ?: return@let
+            if (saved.containsKey(HISTORY_ENTRY)) {
+                historyBrowse.restore(CalculatorHistoryBrowse.Snapshot(
+                    saved.getLong(HISTORY_ENTRY), draft, saved.getBoolean(HISTORY_DRAFT_RESULT)
+                ))
+            }
+        }
         binding.historyList.apply {
             adapter = historyAdapter
             // like a paper tape: a short history sits right above the expression
@@ -118,10 +151,14 @@ class MainActivity : SimpleActivity() {
         } else {
             loadHistory()
         }
+        conversionHandoff(restoring = savedInstanceState != null) {
+            intent.getStringExtra(EXTRA_VALUE)
+        }?.let(::useInCalculator)
     }
 
     override fun onResume() {
         super.onResume()
+        if (!CalculatorDatabase.ownsHistory(historyOwner)) historyOwner = CalculatorDatabase.claimHistoryOwner()
         setupTopAppBar(binding.mainAppbar, NavigationIcon.None)
         dpadCompactTopBar(binding.mainAppbar, null)
         updateTextColors(binding.mainHolder)
@@ -133,37 +170,60 @@ class MainActivity : SimpleActivity() {
         unitTypesPage.refresh()
         settingsPage.refresh()
         setupTabColors()
-        focusCurrentTab()
+        focusCurrentTab(resetConverter = false)
 
-        if (config.preventPhoneFromSleeping) {
-            window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        }
+        screenAwake.resume(config.preventPhoneFromSleeping)
         render()
     }
 
-    override fun onPause() {
-        super.onPause()
-        if (config.preventPhoneFromSleeping) {
-            window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (!hasFocus) {
+            okHold.cancel()
+            equalsPress.cancel()
+            menuPress.cancel()
+            cancelClockFreePresses()
+            binding.symbolPalette.cancelKeyPress()
         }
+    }
+
+    override fun onPause() {
+        okHold.cancel()
+        equalsPress.cancel()
+        menuPress.cancel()
+        cancelClockFreePresses()
+        binding.symbolPalette.cancelKeyPress()
+        super.onPause()
+        screenAwake.pause()
     }
 
     override fun onDestroy() {
         super.onDestroy()
-        if (isFinishing) {
-            // closed (Back on an empty calculator): nothing of it stays stored
+        if (isFinishing && CalculatorDatabase.ownsHistory(historyOwner)) {
+            // Only the current calculator may clear the tape or expression at exit.
             clearStoredHistory()
             config.dpadExpression = ""
             config.dpadExpressionIsResult = false
-        }
-        if (!isChangingConfigurations) {
-            CalculatorDatabase.destroyInstance()
         }
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         outState.putInt(CURRENT_TAB, currentTab)
+        errorState?.takeIf { it.matches(input) }?.let { problem ->
+            outState.putBundle(EDITOR_ERROR, Bundle().apply {
+                putString(ERROR_REASON, problem.reason.name)
+                putString(ERROR_EXPRESSION, problem.expression)
+                putBoolean(ERROR_WAS_RESULT, problem.wasResult)
+            })
+        }
+        historyBrowse.snapshot?.let { browse ->
+            outState.putBundle(HISTORY_BROWSE, Bundle().apply {
+                putLong(HISTORY_ENTRY, browse.id)
+                putString(HISTORY_DRAFT, browse.draft)
+                putBoolean(HISTORY_DRAFT_RESULT, browse.draftIsResult)
+            })
+        }
     }
 
     private fun setupTabs() {
@@ -210,15 +270,17 @@ class MainActivity : SimpleActivity() {
     }
 
     private fun showTab(tab: Int) {
+        okHold.cancel()
+        equalsPress.cancel()
+        menuPress.cancel()
+        cancelClockFreePresses()
         currentTab = tab
         binding.mainHolder.beVisibleIf(tab == TAB_CALCULATOR)
         binding.unitTypesPage.root.beVisibleIf(tab == TAB_CONVERTER)
         binding.settingsPage.root.beVisibleIf(tab == TAB_SETTINGS)
         binding.mainToolbar.setTitle(TAB_TITLES[tab])
         binding.mainTabsHolder.getTabAt(tab)?.takeIf { !it.isSelected }?.select()
-        if (tab != TAB_CALCULATOR) {
-            stopBrowsingHistory()
-        }
+        // Viewing another tab does not commit a recalled formula or discard the original draft.
         focusCurrentTab()
     }
 
@@ -227,10 +289,10 @@ class MainActivity : SimpleActivity() {
         showTab(wrapIndex(currentTab, delta, TAB_ICONS.size))
     }
 
-    private fun focusCurrentTab() {
+    private fun focusCurrentTab(resetConverter: Boolean = true) {
         binding.root.post {
             when (currentTab) {
-                TAB_CONVERTER -> unitTypesPage.focus()
+                TAB_CONVERTER -> unitTypesPage.focus(resetConverter)
                 TAB_SETTINGS -> settingsPage.focus()
                 // the calculator takes all keys itself, nothing on it is focused
                 else -> currentFocus?.clearFocus()
@@ -271,9 +333,12 @@ class MainActivity : SimpleActivity() {
         val isDown = event.action == KeyEvent.ACTION_DOWN
         val isFirstDown = isDown && event.repeatCount == 0
         // popups and dialogs open on key up: one opened on key down would get the key up and stop reacting to keys
-        val isUp = event.action == KeyEvent.ACTION_UP && !event.isCanceled
+        val isRelease = event.action == KeyEvent.ACTION_UP
 
         if (binding.symbolPalette.isShowing) {
+            equalsPress.cancel()
+            menuPress.cancel()
+            cancelClockFreePresses()
             return binding.symbolPalette.onKey(event)
         }
 
@@ -285,6 +350,20 @@ class MainActivity : SimpleActivity() {
         if (currentTab != TAB_CALCULATOR) {
             return dispatchOtherTabKey(event)
         }
+
+        val key = OkKey(event.keyCode, event.deviceId, event.downTime)
+        if (isFirstDown) {
+            if (key.code != KeyEvent.KEYCODE_STAR) starPress.cancel()
+            if (key.code != KeyEvent.KEYCODE_BACK) backPress.cancel()
+            if (!isMenuShortcut(key.code)) menuPress.cancel()
+        }
+
+        // The green Call key is near the digits; it remains an equals shortcut.
+        if (isEqualsShortcut(event.keyCode)) {
+            if (equalsPress.accept(key, isDown, isRelease, event.repeatCount, event.isCanceled)) calculate()
+            return true
+        }
+        if (isFirstDown) equalsPress.cancel()
 
         when (val keyCode = event.keyCode) {
             in KeyEvent.KEYCODE_0..KeyEvent.KEYCODE_9 -> {
@@ -300,46 +379,34 @@ class MainActivity : SimpleActivity() {
                 if (isFirstDown) edit { input.decimalPoint() }
             }
 
-            KeyEvent.KEYCODE_STAR -> when {
-                isFirstDown -> starHeld = false
-                // the palette shows up while '*' is still held (it ignores that press letting go)
-                isDown && !starHeld -> {
-                    starHeld = true
-                    showMoreFunctions()
-                }
-                isUp && !starHeld -> edit { input.rotateOperator() }
+            KeyEvent.KEYCODE_STAR -> when (starPress.accept(key, isDown, isRelease, event.repeatCount, event.isCanceled)) {
+                // The palette appears while '*' is held and ignores the corresponding release.
+                Result.HOLD -> showMoreFunctions()
+                Result.TAP -> edit { input.rotateOperator() }
+                Result.NONE -> Unit
             }
 
-            KeyEvent.KEYCODE_BACK -> when {
-                isFirstDown -> backHeld = false
-                isDown && !backHeld -> {
-                    backHeld = true
-                    edit { input.clear() }
+            KeyEvent.KEYCODE_BACK -> when (backPress.accept(key, isDown, isRelease, event.repeatCount, event.isCanceled)) {
+                Result.HOLD -> edit { input.clear() }
+                Result.TAP -> if (input.isEmpty && historyBrowse.snapshot == null) {
+                    finish()
+                } else {
+                    edit { input.backspace() }
                 }
-                isUp && !backHeld -> {
-                    if (input.isEmpty && draftBeforeHistory == null) {
-                        finish()
-                    } else {
-                        edit { input.backspace() }
-                    }
-                }
+                Result.NONE -> Unit
             }
 
             KeyEvent.KEYCODE_DEL -> {
                 if (isDown) edit { input.backspace() }
             }
 
-            // the green call key is big and near the digits, a handy "="
-            KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_CALL, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER, KeyEvent.KEYCODE_EQUALS,
-            KeyEvent.KEYCODE_NUMPAD_EQUALS -> {
-                if (isUp) calculate()
-            }
-
             KeyEvent.KEYCODE_DPAD_UP -> if (isDown) moveInHistory(-1)
             KeyEvent.KEYCODE_DPAD_DOWN -> if (isDown) moveInHistory(1)
 
             // the Flip 2 has no Menu key, the left soft key opens the menu instead
-            KeyEvent.KEYCODE_MENU, KeyEvent.KEYCODE_SOFT_LEFT -> if (isUp) showMenu()
+            KeyEvent.KEYCODE_MENU, KeyEvent.KEYCODE_SOFT_LEFT -> {
+                if (menuPress.accept(key, isDown, isRelease, event.repeatCount, event.isCanceled)) showMenu()
+            }
 
             // a hardware keyboard (emulator)
             KeyEvent.KEYCODE_PLUS, KeyEvent.KEYCODE_NUMPAD_ADD -> if (isFirstDown) edit { input.typeOperator(ExpressionEvaluator.PLUS) }
@@ -352,11 +419,15 @@ class MainActivity : SimpleActivity() {
         return true
     }
 
-    /** A change of the expression by a key: leaves the history, clears an error, buzzes if wanted, redraws. */
+    private fun cancelClockFreePresses() {
+        starPress.cancel()
+        backPress.cancel()
+    }
+
+    /** A real edit leaves the history. Rejected input can still clear an error and redraw. */
     private fun edit(change: () -> Unit) {
-        change()
-        stopBrowsingHistory()
-        errorMessage = null
+        if (historyBrowse.applyEdit(input, change)) historyAdapter.selectedPosition = RecyclerView.NO_POSITION
+        errorState = null
         if (config.vibrateOnButtonPress) {
             binding.root.performHapticFeedback()
         }
@@ -378,9 +449,15 @@ class MainActivity : SimpleActivity() {
         }
 
         // below the expression only an error after OK, the result itself replaces the expression
-        val error = errorMessage
+        errorState = errorState?.takeIf { it.matches(input) }
+        val error = when (errorState?.reason) {
+            Reason.DIVISION_BY_ZERO -> R.string.formula_divide_by_zero_error
+            Reason.TOO_BIG -> R.string.dpad_error_too_big
+            Reason.INVALID -> R.string.dpad_error_invalid
+            null -> null
+        }
         binding.preview.beVisibleIf(error != null)
-        binding.preview.text = error ?: ""
+        binding.preview.text = error?.let { getString(it) }.orEmpty()
         binding.preview.setTextColor(ContextCompat.getColor(this, R.color.dpad_cancel_red))
     }
 
@@ -388,77 +465,73 @@ class MainActivity : SimpleActivity() {
         stopBrowsingHistory()
         try {
             val entry = input.evaluate() ?: return
-            errorMessage = null
+            errorState = null
             if (config.vibrateOnButtonPress) {
                 binding.root.performHapticFeedback()
             }
             addToHistory(entry.first, entry.second)
         } catch (e: EvaluationException) {
-            errorMessage = getString(
-                when (e.reason) {
-                    Reason.DIVISION_BY_ZERO -> R.string.formula_divide_by_zero_error
-                    Reason.TOO_BIG -> R.string.dpad_error_too_big
-                    Reason.INVALID -> R.string.dpad_error_invalid
-                }
-            )
+            errorState = CalculatorErrorState.record(e.reason, input)
         }
         render()
     }
 
     /** ↑ older, ↓ newer: the entry's calculation is put in to be changed or computed again with OK. */
     private fun moveInHistory(step: Int) {
-        val count = historyAdapter.itemCount
-        if (count == 0) {
-            return
-        }
-
-        val current = historyAdapter.selectedPosition
-        val target = when {
-            current == RecyclerView.NO_POSITION && step < 0 -> count - 1
-            current == RecyclerView.NO_POSITION -> return
-            else -> current + step
-        }
+        val target = historyTarget(historyAdapter.itemCount, historyAdapter.selectedPosition, step) ?: return
 
         when {
-            target < 0 -> return
-            target >= count -> {
+            target == RecyclerView.NO_POSITION -> {
                 // past the newest one: back to what was typed before
-                input = draftBeforeHistory ?: CalculatorInput()
-                draftBeforeHistory = null
+                input = historyBrowse.leave() ?: return
                 historyAdapter.selectedPosition = RecyclerView.NO_POSITION
             }
 
             else -> {
-                if (draftBeforeHistory == null) {
-                    draftBeforeHistory = CalculatorInput(input.expression, input.isResult)
-                }
+                val entry = historyAdapter.getItem(target) ?: return
+                val id = entry.id ?: return
+                historyBrowse.select(id, input)
                 historyAdapter.selectedPosition = target
                 binding.historyList.smoothScrollToPosition(target)
-                input.load(historyAdapter.getItem(target)!!.formula)
+                input.load(entry.formula)
             }
         }
-        errorMessage = null
+        errorState = null
         render()
     }
 
     private fun stopBrowsingHistory() {
-        draftBeforeHistory = null
+        historyBrowse.discard()
         historyAdapter.selectedPosition = RecyclerView.NO_POSITION
     }
 
     private fun loadHistory(scrollToEnd: Boolean = true) {
-        ensureBackgroundThread {
+        val generation = historyLoads.incrementAndGet()
+        CalculatorDatabase.enqueueHistory {
             // the newest come first from the database, the screen shows them like a paper tape: newest at the bottom
             val items = calculatorDB.getHistory().reversed()
             Handler(Looper.getMainLooper()).post {
-                if (isDestroyed) {
+                if (isDestroyed || generation != historyLoads.get()) {
                     return@post
                 }
-                historyAdapter.setItems(items)
+                val selected = historyBrowse.positionIn(items.map { it.id })
+                historyAdapter.setItems(items, selected ?: RecyclerView.NO_POSITION)
                 binding.historyList.beVisibleIf(items.isNotEmpty())
                 binding.historyPlaceholder.beVisibleIf(items.isEmpty())
-                if (scrollToEnd && items.isNotEmpty()) {
-                    binding.historyList.scrollToPosition(items.size - 1)
+                when {
+                    selected == RecyclerView.NO_POSITION -> historyBrowse.leave()?.let { draft ->
+                        input = draft
+                        render()
+                    }
+                    selected != null -> {
+                        val formula = items[selected].formula
+                        if (input.expression != formula || input.isResult) {
+                            input.load(formula)
+                            render()
+                        }
+                        binding.historyList.scrollToPosition(selected)
+                    }
+                    scrollToEnd && items.isNotEmpty() -> binding.historyList.scrollToPosition(items.size - 1)
                 }
             }
         }
@@ -471,7 +544,8 @@ class MainActivity : SimpleActivity() {
             return
         }
 
-        ensureBackgroundThread {
+        if (!CalculatorDatabase.ownsHistory(historyOwner)) return
+        CalculatorDatabase.enqueueHistory {
             calculatorDB.insertOrUpdate(History(id = null, formula = formula, result = result, timestamp = System.currentTimeMillis()))
             loadHistory()
         }
@@ -480,7 +554,7 @@ class MainActivity : SimpleActivity() {
     /** The history is kept only while the app is open. */
     private fun clearStoredHistory() {
         val context = applicationContext
-        ensureBackgroundThread {
+        CalculatorDatabase.enqueueHistory {
             context.calculatorDB.deleteHistory()
             if (!isDestroyed) {
                 loadHistory()
@@ -489,8 +563,10 @@ class MainActivity : SimpleActivity() {
     }
 
     private fun clearHistory() {
+        val owner = historyOwner
         ConfirmationDialog(this, getString(R.string.dpad_clear_history_question)) {
-            ensureBackgroundThread {
+            if (!CalculatorDatabase.ownsHistory(owner) || isFinishing || isDestroyed) return@ConfirmationDialog
+            CalculatorDatabase.enqueueHistory {
                 calculatorDB.deleteHistory()
                 loadHistory()
                 runOnUiThread { toast(R.string.history_cleared) }
@@ -500,6 +576,7 @@ class MainActivity : SimpleActivity() {
 
     /** Hold '*': all operators and functions as square tiles laid out like the keypad, picked by digit or OK. */
     private fun showMoreFunctions() {
+        cancelClockFreePresses()
         val symbols = listOf(
             SymbolPalette.Symbol("+", 1) { input.typeOperator(ExpressionEvaluator.PLUS) },
             SymbolPalette.Symbol("−", 2) { input.typeOperator(ExpressionEvaluator.MINUS) },
@@ -520,11 +597,7 @@ class MainActivity : SimpleActivity() {
 
     /** The result shown after OK, or what the calculation typed so far gives. */
     private fun currentValue(): String? {
-        val value = when {
-            input.isResult -> input.expression
-            else -> input.preview()?.let { CalculatorInput.toExpressionText(it) }
-                ?: input.expression.takeIf { it.isNotEmpty() && !input.hasOperation() }
-        } ?: return null
+        val value = input.valueForCopy() ?: return null
         // as it's pasted elsewhere (an SMS…): the phone's decimal separator, no grouping spaces, a plain minus
         return value.removeSuffix(".").replace(ExpressionEvaluator.MINUS, '-').replace(".", getDecimalSeparator())
     }
@@ -536,14 +609,14 @@ class MainActivity : SimpleActivity() {
     /** "Použiť v kalkulačke" in a converter: the converted value comes here like a result, ready to compute with. */
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        intent.getStringExtra(EXTRA_VALUE)?.let { useInCalculator(it) }
+        conversionHandoff(restoring = false) { intent.getStringExtra(EXTRA_VALUE) }?.let(::useInCalculator)
     }
 
     /** A converted value (expression text) as a result on the calculator tab, ready to compute with. */
-    private fun useInCalculator(value: String) {
+    private fun useInCalculator(result: CalculatorInput) {
         stopBrowsingHistory()
-        errorMessage = null
-        input = CalculatorInput(value, evaluated = true)
+        errorState = null
+        input = result
         showTab(TAB_CALCULATOR)
         render()
     }
@@ -575,6 +648,14 @@ class MainActivity : SimpleActivity() {
         private const val TAB_CONVERTER = 1
         private const val TAB_SETTINGS = 2
         private const val CURRENT_TAB = "current_tab"
+        private const val HISTORY_BROWSE = "history_browse"
+        private const val HISTORY_ENTRY = "entry"
+        private const val EDITOR_ERROR = "editor_error"
+        private const val ERROR_REASON = "reason"
+        private const val ERROR_EXPRESSION = "expression"
+        private const val ERROR_WAS_RESULT = "was_result"
+        private const val HISTORY_DRAFT = "draft"
+        private const val HISTORY_DRAFT_RESULT = "draft_is_result"
         private val TAB_ICONS = listOf(
             R.drawable.ic_calculator_vector,
             R.drawable.ic_square_foot_vector,

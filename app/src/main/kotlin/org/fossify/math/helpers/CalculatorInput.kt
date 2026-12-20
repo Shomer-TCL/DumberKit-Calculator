@@ -120,7 +120,6 @@ class CalculatorInput(expression: String = "", evaluated: Boolean = false) {
 
     /** Adds ")" if a parenthesis is open and something is in it. */
     fun closeParenthesis(): Boolean {
-        isResult = false
         val open = expression.count { it == '(' } - expression.count { it == ')' }
         if (open <= 0 || last == null || last == '(' || last == ROOT || last in ExpressionEvaluator.BINARY_OPERATORS) {
             return false
@@ -128,6 +127,7 @@ class CalculatorInput(expression: String = "", evaluated: Boolean = false) {
         if (last == '.') {
             expression = expression.dropLast(1)
         }
+        isResult = false
         expression += ')'
         return true
     }
@@ -187,6 +187,13 @@ class CalculatorInput(expression: String = "", evaluated: Boolean = false) {
         } catch (e: ExpressionEvaluator.EvaluationException) {
             null
         }
+    }
+
+    /** The complete value offered by Copy result; a standalone sign is not a number. */
+    internal fun valueForCopy(): String? {
+        if (isResult) return expression
+        if (hasOperation()) return preview()?.let { toExpressionText(it) }
+        return expression.takeIf { it.replace(MINUS, '-').toBigDecimalOrNull() != null }
     }
 
     fun hasOperation(): Boolean {

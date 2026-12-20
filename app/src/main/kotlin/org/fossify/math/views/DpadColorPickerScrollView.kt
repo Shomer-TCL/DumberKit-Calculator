@@ -8,6 +8,7 @@ import android.util.AttributeSet
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewTreeObserver
 import android.widget.ScrollView
 import android.widget.TextView
 import androidx.core.content.ContextCompat
@@ -17,6 +18,9 @@ import org.fossify.commons.extensions.getProperPrimaryColor
 import org.fossify.commons.extensions.getProperTextColor
 import org.fossify.math.R
 import org.fossify.math.helpers.applyDpadFocusHighlight
+import org.fossify.math.dpad.OkKey
+import org.fossify.math.dpad.isOk
+import org.fossify.math.helpers.ColorPickerStepInput
 
 private const val SQUARE_STEPS = 16
 private const val HUE_STEPS = 36
@@ -42,6 +46,10 @@ class DpadColorPickerScrollView @JvmOverloads constructor(context: Context, attr
     private val saveRow by lazy { findViewById<View>(R.id.dpad_save_row_holder) }
 
     private var step = STEP_HUE
+    private val stepInput = ColorPickerStepInput<View>()
+    private val stepFocusListener = ViewTreeObserver.OnGlobalFocusChangeListener { before, after ->
+        if (before !== after) stepInput.cancel()
+    }
 
     // the dialog buttons are focused by default (newer Android moves the focus there once the window gets it)
     private var stepFocused = false
@@ -55,6 +63,7 @@ class DpadColorPickerScrollView @JvmOverloads constructor(context: Context, attr
 
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
+        viewTreeObserver.addOnGlobalFocusChangeListener(stepFocusListener)
         // Commons shows the recent colors when there are some, they would be another touch-only row
         findViewById<View>(org.fossify.commons.R.id.recent_colors)?.visibility = View.GONE
         hex.isFocusable = false
@@ -71,8 +80,15 @@ class DpadColorPickerScrollView @JvmOverloads constructor(context: Context, attr
         post { hideDialogButtons() }
     }
 
+    override fun onDetachedFromWindow() {
+        stepInput.cancel()
+        viewTreeObserver.removeOnGlobalFocusChangeListener(stepFocusListener)
+        super.onDetachedFromWindow()
+    }
+
     override fun onWindowFocusChanged(hasWindowFocus: Boolean) {
         super.onWindowFocusChanged(hasWindowFocus)
+        if (!hasWindowFocus) stepInput.cancel()
         if (hasWindowFocus && !stepFocused) {
             stepFocused = true
             post { activeView().requestFocus() }
@@ -86,6 +102,7 @@ class DpadColorPickerScrollView @JvmOverloads constructor(context: Context, attr
     }
 
     private fun showStep(newStep: Int) {
+        stepInput.cancel()
         step = newStep
         title.setText(if (step == STEP_HUE) R.string.dpad_pick_color else R.string.dpad_pick_shade)
         // only the active part has a frame, so it's clear which one the arrows move
@@ -118,12 +135,21 @@ class DpadColorPickerScrollView @JvmOverloads constructor(context: Context, attr
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         val focused = findFocus()
-        if (event.keyCode == KeyEvent.KEYCODE_BACK && step != STEP_HUE) {
-            if (event.action == KeyEvent.ACTION_UP) {
-                showStep(step - 1)
+        val direction = when {
+            event.keyCode == KeyEvent.KEYCODE_BACK && step != STEP_HUE -> -1
+            isOk(event.keyCode) && step != STEP_BUTTONS && focused === activeView() -> 1
+            else -> 0
+        }
+        if (direction != 0) {
+            val target = focused ?: this
+            val key = OkKey(event.keyCode, event.deviceId, event.downTime)
+            when (event.action) {
+                KeyEvent.ACTION_DOWN -> stepInput.down(key, target, event.repeatCount, event.isCanceled)
+                KeyEvent.ACTION_UP -> if (stepInput.release(key, target, event.isCanceled)) showStep(step + direction)
             }
             return true
         }
+        if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) stepInput.cancel()
 
         if (step == STEP_BUTTONS) {
             // up/down only between the two rows, OK presses the row
@@ -143,13 +169,6 @@ class DpadColorPickerScrollView @JvmOverloads constructor(context: Context, attr
             return super.dispatchKeyEvent(event)
         }
 
-        if (isConfirmKey(event.keyCode)) {
-            if (event.action == KeyEvent.ACTION_UP) {
-                showStep(step + 1)
-            }
-            return true
-        }
-
         if (isArrow(event.keyCode)) {
             if (event.action == KeyEvent.ACTION_DOWN) {
                 if (step == STEP_SQUARE) moveInSquare(event.keyCode) else moveInHue(event.keyCode)
@@ -159,8 +178,6 @@ class DpadColorPickerScrollView @JvmOverloads constructor(context: Context, attr
         }
         return super.dispatchKeyEvent(event)
     }
-
-    private fun isConfirmKey(keyCode: Int) = keyCode == KeyEvent.KEYCODE_DPAD_CENTER || keyCode == KeyEvent.KEYCODE_ENTER
 
     private fun isArrow(keyCode: Int) = keyCode == KeyEvent.KEYCODE_DPAD_LEFT || keyCode == KeyEvent.KEYCODE_DPAD_RIGHT ||
         keyCode == KeyEvent.KEYCODE_DPAD_UP || keyCode == KeyEvent.KEYCODE_DPAD_DOWN

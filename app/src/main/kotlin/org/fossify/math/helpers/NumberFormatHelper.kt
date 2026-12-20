@@ -8,6 +8,11 @@ class NumberFormatHelper(
     val decimalSeparator: String = getDecimalSeparator(),
     val groupingSeparator: String = getGroupingSeparator()
 ) {
+    private val localizedNegativePrefix = DecimalFormat().negativePrefix
+    internal val editFormat = ConverterEditFormat(
+        decimalSeparator, groupingSeparator, localizedNegativePrefix, DecimalFormatSymbols.getInstance().zeroDigit
+    )
+
     companion object {
         private const val MAX_FRACTION_DIGITS = 15
     }
@@ -39,7 +44,36 @@ class NumberFormatHelper(
     }
 
     fun removeGroupingSeparator(str: String): String {
-        return str.replace(groupingSeparator, "").replace(decimalSeparator, ".")
+        val signNormalized = stripNegativePrefix(str)?.let { "-$it" } ?: str
+        return signNormalized.replace(groupingSeparator, "").replace(decimalSeparator, ".")
+    }
+
+    // DecimalFormat may emit a bidi mark or a Unicode minus before a converted negative value.
+    private fun stripNegativePrefix(input: String): String? = when {
+        localizedNegativePrefix.isNotEmpty() && input.startsWith(localizedNegativePrefix) ->
+            input.removePrefix(localizedNegativePrefix)
+        input.startsWith("-") -> input.removePrefix("-")
+        else -> null
+    }
+
+    internal val displayZero: String by lazy(LazyThreadSafetyMode.NONE) { bigDecimalToString(BigDecimal.ZERO) }
+
+    internal fun isZeroMarker(input: String): Boolean = isConverterZeroMarker(input, displayZero)
+
+    fun toggleInputSign(input: String): String =
+        if (isZeroMarker(input)) "-" else stripNegativePrefix(input)?.ifEmpty { "0" } ?: "-$input"
+
+    internal fun appendInputDigit(input: String, digit: Int): String {
+        if (digit == 0 && isZeroMarker(input)) return input
+        val next = if (isZeroMarker(input)) digit.toString() else input + digit
+        return formatForDisplay(next)
+    }
+
+    /** Remove one typed character, not decimal precision represented by trailing zeroes. */
+    fun deleteLastInputCharacter(input: String): String {
+        val edited = input.dropLast(1).trimEnd(groupingSeparator.single())
+        if (edited.isEmpty() || edited == "-" || edited == localizedNegativePrefix.dropLast(1)) return "0"
+        return if (edited.contains(decimalSeparator)) edited else formatForDisplay(edited)
     }
 
     fun formatForDisplay(input: String): String {

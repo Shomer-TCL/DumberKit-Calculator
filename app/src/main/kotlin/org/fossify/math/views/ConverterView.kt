@@ -26,6 +26,8 @@ import org.fossify.math.extensions.config
 import org.fossify.math.helpers.BOTTOM_UNIT
 import org.fossify.math.helpers.CONVERTER_INPUT_TOP
 import org.fossify.math.helpers.CONVERTER_VALUE
+import org.fossify.math.helpers.savedConverterInput
+import org.fossify.math.helpers.converterBackMayExit
 import org.fossify.math.helpers.NumberFormatHelper
 import org.fossify.math.helpers.TOP_UNIT
 import org.fossify.math.helpers.converters.Converter
@@ -173,28 +175,7 @@ class ConverterView @JvmOverloads constructor(
     fun deleteCharacter() {
         startEditingFocusedRow(newNumber = false)
         try {
-            val currentText = inputText.text.toString()
-            if (currentText.length == 1) {
-                inputText.text = "0"
-            } else {
-                if (currentText.startsWith("-") && currentText.length == 2) {
-                    inputText.text = "0"
-                } else {
-                    var newValue = currentText.dropLast(1)
-                    newValue = newValue.trimEnd(groupingSeparator.single())
-                    if (newValue == "-" || newValue.isEmpty()) {
-                        newValue = "0"
-                    }
-                    @Suppress("SwallowedException")
-                    val value = try {
-                        formatter.removeGroupingSeparator(newValue).toBigDecimal()
-                    } catch (_: NumberFormatException) {
-                        // Return zero if input cannot be parsed as a valid number
-                        BigDecimal.ZERO
-                    }
-                    inputText.text = formatter.bigDecimalToString(value)
-                }
-            }
+            inputText.text = formatter.deleteLastInputCharacter(inputText.text.toString())
             updateBottomValue()
         } catch (_: Exception) {
             inputText.text = "0"
@@ -204,7 +185,7 @@ class ConverterView @JvmOverloads constructor(
 
     fun typeDigit(digit: Int) {
         startEditingFocusedRow(newNumber = true)
-        if (digit == 0) zeroClicked() else addDigit(digit)
+        addDigit(digit)
         updateBottomValue()
     }
 
@@ -250,7 +231,12 @@ class ConverterView @JvmOverloads constructor(
         null
     }
 
-    val isEmpty get() = inputText.text.toString() == "0"
+    val canExitWithBack get() = converterBackMayExit(
+        inputText.text.toString(),
+        focusedTop == inputTop,
+        outputText.text.toString(),
+        formatter.displayZero
+    )
 
     private fun decimalClicked() {
         var value = inputText.text.toString()
@@ -265,21 +251,8 @@ class ConverterView @JvmOverloads constructor(
         }
     }
 
-    private fun zeroClicked() {
-        val value = inputText.text
-        if (value != "0" || value.contains(decimalSeparator)) {
-            addDigit(0)
-        }
-    }
-
     private fun addDigit(digit: Int) {
-        var value = inputText.text.toString()
-        if (value == "0") {
-            value = digit.toString()
-        } else {
-            value += digit
-        }
-        inputText.text = formatter.formatForDisplay(value)
+        inputText.text = formatter.appendInputDigit(inputText.text.toString(), digit)
     }
 
     fun switch() {
@@ -395,17 +368,30 @@ class ConverterView @JvmOverloads constructor(
     fun saveState(): Bundle = Bundle().apply {
         putInt(TOP_UNIT, converter!!.units.indexOf(topUnit!!))
         putInt(BOTTOM_UNIT, converter!!.units.indexOf(bottomUnit!!))
-        putString(CONVERTER_VALUE, inputText.text.toString())
+        val displayValue = inputText.text.toString()
+        putString(CONVERTER_VALUE, displayValue)
+        putString(CONVERTER_PORTABLE_VALUE, formatter.editFormat.portable(displayValue))
+        putString(CONVERTER_EDIT_FORMAT, formatter.editFormat.fingerprint)
         putBoolean(CONVERTER_INPUT_TOP, inputTop)
     }
 
     fun restoreFromSavedState(state: Bundle) {
-        inputTop = state.getBoolean(CONVERTER_INPUT_TOP, true)
+        val stored = savedConverterInput(
+            converter?.units ?: return,
+            state.getInt(TOP_UNIT, -1),
+            state.getInt(BOTTOM_UNIT, -1),
+            state.getString(CONVERTER_VALUE),
+            state.getBoolean(CONVERTER_INPUT_TOP, true)
+        ) ?: return
+
+        inputTop = stored.inputTop
         focusedTop = inputTop
-        inputText.text = state.getString(CONVERTER_VALUE)
-        val storedTopUnit = converter!!.units[state.getInt(TOP_UNIT)]
-        val storedBottomUnit = converter!!.units[state.getInt(BOTTOM_UNIT)]
-        updateUnits(storedTopUnit, storedBottomUnit)
+        inputText.text = formatter.editFormat.restore(
+            stored.value,
+            state.getString(CONVERTER_PORTABLE_VALUE),
+            state.getString(CONVERTER_EDIT_FORMAT)
+        )
+        updateUnits(stored.top, stored.bottom)
     }
 
     fun updateUnits(newTopUnit: Converter.Unit, newBottomUnit: Converter.Unit) {
@@ -419,15 +405,7 @@ class ConverterView @JvmOverloads constructor(
 
     fun toggleNegative() {
         startEditingFocusedRow(newNumber = false)
-        var value = inputText.text.toString()
-
-        value = when {
-            value == "0" -> "-"
-            value.startsWith("-") -> value.substring(1)
-            else -> "-$value"
-        }
-
-        inputText.text = value
+        inputText.text = formatter.toggleInputSign(inputText.text.toString())
         updateBottomValue()
     }
 
@@ -470,3 +448,7 @@ class ConverterView @JvmOverloads constructor(
         fun onUnitsChanged(topUnit: Converter.Unit?, bottomUnit: Converter.Unit?)
     }
 }
+
+
+private const val CONVERTER_PORTABLE_VALUE = "converter_portable_value"
+private const val CONVERTER_EDIT_FORMAT = "converter_edit_format"

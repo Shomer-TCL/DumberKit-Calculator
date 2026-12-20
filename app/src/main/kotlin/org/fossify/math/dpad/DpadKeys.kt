@@ -28,46 +28,37 @@ fun wrapIndex(index: Int, delta: Int, count: Int) = Math.floorMod(index + delta,
  * handling. A release without a press seen here (the press closed a popup, say) never clicks.
  */
 class OkHold {
-    private var pressed = false
-    private var held = false
+    private val press = OkPress<View>()
+
+    fun cancel() = press.cancel()
 
     fun handle(event: KeyEvent, focused: View?): Boolean {
         if (!isOk(event.keyCode)) {
+            if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) cancel()
             return false
         }
 
         val target = focused?.takeIf { it !is EditText && it.isEnabled && (it.isClickable || it.isLongClickable) }
-        if (target == null) {
-            if (event.action == KeyEvent.ACTION_UP) {
-                pressed = false
-                held = false
-            }
-            return false
-        }
-
-        when (event.action) {
+        val key = OkKey(event.keyCode, event.deviceId, event.downTime)
+        return when (event.action) {
             KeyEvent.ACTION_DOWN -> {
+                val owned = press.owns(key)
                 if (event.repeatCount == 0) {
-                    pressed = true
-                    held = false
-                } else if (pressed && !held) {
-                    held = true
-                    target.performLongClick()
+                    press.start(key, target)
+                } else if (press.repeat(key, target)) {
+                    target?.performLongClick()
                 }
-                return true
+                target != null || owned
             }
 
             KeyEvent.ACTION_UP -> {
-                val click = pressed && !held && !event.isCanceled
-                pressed = false
-                held = false
-                if (click) {
-                    target.performClick()
-                }
-                return true
+                val owned = press.owns(key)
+                if (press.release(key, target, event.isCanceled)) target?.performClick()
+                target != null || owned
             }
+
+            else -> false
         }
-        return false
     }
 }
 

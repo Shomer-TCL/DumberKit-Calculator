@@ -15,6 +15,7 @@ import org.fossify.math.helpers.converters.Converter
 /** The "Prevodník" tab: length, area, volume… as a list, ↑/↓ and OK. */
 class UnitTypesPage(private val activity: SimpleActivity, private val binding: PageUnitTypesBinding) {
     private val rows = ArrayList<ItemUnitTypeBinding>()
+    private var lastFocusedIndex = 0
 
     init {
         Converter.ALL.forEachIndexed { index, converter ->
@@ -22,6 +23,9 @@ class UnitTypesPage(private val activity: SimpleActivity, private val binding: P
             row.unitTypeIcon.setImageResource(converter.imageResId)
             row.unitTypeLabel.setText(converter.nameResId)
             row.root.applyDpadFocusHighlight()
+            row.root.setOnFocusChangeListener { _, hasFocus ->
+                if (hasFocus) lastFocusedIndex = index
+            }
             row.root.setOnClickListener { openConverter(index) }
             binding.unitTypesHolder.addView(row.root)
             rows.add(row)
@@ -33,11 +37,13 @@ class UnitTypesPage(private val activity: SimpleActivity, private val binding: P
         rows.forEach { it.unitTypeIcon.applyColorFilter(activity.getProperPrimaryColor()) }
     }
 
-    /** The first kind of units (length) is focused whenever the tab is shown, the list scrolled to the top. */
-    fun focus() {
-        val row = rows.firstOrNull() ?: return
-        binding.unitTypesScrollview.scrollTo(0, 0)
-        row.root.requestFocusFromTouch()
+    /** Start at the top on tab entry, but return to the selected category after opening its converter. */
+    fun focus(reset: Boolean) {
+        if (reset) {
+            lastFocusedIndex = 0
+            binding.unitTypesScrollview.scrollTo(0, 0)
+        }
+        rows.getOrNull(lastFocusedIndex)?.root?.requestFocusFromTouch()
     }
 
     private fun openConverter(index: Int) {

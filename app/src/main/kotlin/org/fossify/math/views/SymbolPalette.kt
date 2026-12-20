@@ -18,7 +18,10 @@ import org.fossify.commons.extensions.getProperBackgroundColor
 import org.fossify.commons.extensions.getProperPrimaryColor
 import org.fossify.commons.extensions.getProperTextColor
 import org.fossify.math.R
+import org.fossify.math.dpad.OkKey
+import org.fossify.math.dpad.PalettePress
 import org.fossify.math.helpers.dpadHighlight
+import org.fossify.math.helpers.symbolPaletteDigit
 
 /**
  * Hold '*': the operators and functions as square tiles laid out like the keypad (1 2 3 / 4 5 6 / 7 8 9 / 0). A symbol
@@ -36,8 +39,7 @@ class SymbolPalette @JvmOverloads constructor(context: Context, attrs: Attribute
     private var selected = 0
     private var onPick: ((Symbol) -> Unit)? = null
 
-    /** Letting go of the '*' that opened it must not close it, only a new press does. */
-    private var starPressedHere = false
+    private val presses = PalettePress<Symbol>()
 
     val isShowing get() = visibility == View.VISIBLE
 
@@ -50,45 +52,46 @@ class SymbolPalette @JvmOverloads constructor(context: Context, attrs: Attribute
         this.symbols = symbols
         this.onPick = onPick
         selected = 0
-        starPressedHere = false
+        cancelKeyPress()
         build()
         beVisible()
     }
 
     fun hide() {
+        cancelKeyPress()
         beGone()
         removeAllViews()
     }
 
-    /** All keys while the palette is shown; true if used. */
+    fun cancelKeyPress() = presses.cancel()
+
+    /** All keys while the palette is shown; nothing reaches the calculator beneath it. */
     fun onKey(event: KeyEvent): Boolean {
         val isDown = event.action == KeyEvent.ACTION_DOWN
-        val isUp = event.action == KeyEvent.ACTION_UP && !event.isCanceled
-        val digit = event.keyCode - KeyEvent.KEYCODE_0
-        when (event.keyCode) {
-            KeyEvent.KEYCODE_STAR -> {
-                if (isDown && event.repeatCount == 0) {
-                    starPressedHere = true
-                } else if (isUp && starPressedHere) {
-                    hide()
-                }
+        val isUp = event.action == KeyEvent.ACTION_UP
+        val key = OkKey(event.keyCode, event.deviceId, event.downTime)
+        val repeat = event.repeatCount
+        val canceled = event.isCanceled
+        if (isDown && repeat == 0) cancelKeyPress()
+
+        when (key.code) {
+            KeyEvent.KEYCODE_STAR, KeyEvent.KEYCODE_BACK -> {
+                if (presses.close(key, isDown, isUp, repeat, canceled)) hide()
             }
 
-            KeyEvent.KEYCODE_BACK -> if (isUp) hide()
             KeyEvent.KEYCODE_DPAD_UP -> if (isDown) move(-1, 0)
             KeyEvent.KEYCODE_DPAD_DOWN -> if (isDown) move(1, 0)
             KeyEvent.KEYCODE_DPAD_LEFT -> if (isDown) move(0, -1)
             KeyEvent.KEYCODE_DPAD_RIGHT -> if (isDown) move(0, 1)
-            KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER -> {
-                if (isUp) pick(symbols[selected])
-            }
-
-            else -> if (digit in 0..9) {
-                // on key up, like the other keys of the calculator
-                if (isUp) symbols.firstOrNull { it.key == digit }?.let { pick(it) }
+            else -> {
+                val tile = when (key.code) {
+                    KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER ->
+                        symbols.getOrNull(selected)
+                    else -> symbolPaletteDigit(key.code)?.let { digit -> symbols.firstOrNull { it.key == digit } }
+                }
+                if (tile != null && presses.pick(key, tile, isDown, isUp, repeat, canceled)) pick(tile)
             }
         }
-        // nothing reaches the calculator under it meanwhile
         return true
     }
 
@@ -101,7 +104,8 @@ class SymbolPalette @JvmOverloads constructor(context: Context, attrs: Attribute
 
     /** The next tile in that direction; down from 7 or 9 also reaches 0 under 8. */
     private fun move(rowStep: Int, columnStep: Int) {
-        val (row, column) = place(symbols[selected])
+        cancelKeyPress()
+        val (row, column) = place(symbols.getOrNull(selected) ?: return)
         val target = if (columnStep != 0) {
             symbols.indexOfFirst { place(it) == row to column + columnStep }
         } else {

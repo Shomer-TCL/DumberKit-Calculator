@@ -22,7 +22,11 @@ import java.util.Locale
 import kotlin.system.exitProcess
 
 /** The "Nastavenia" tab: Fossify's settings as plain rows for the keys (the original screen was Compose, for touch). */
-class SettingsPage(private val activity: SimpleActivity, private val binding: PageSettingsBinding) {
+class SettingsPage(
+    private val activity: SimpleActivity,
+    private val binding: PageSettingsBinding,
+    private val keepScreenOnChanged: (Boolean) -> Unit
+) {
     private val config get() = activity.config
     private val rows = ArrayList<View>()
 
@@ -137,7 +141,9 @@ class SettingsPage(private val activity: SimpleActivity, private val binding: Pa
         binding.settingsPreventPhoneFromSleeping.isChecked = config.preventPhoneFromSleeping
         binding.settingsPreventPhoneFromSleepingHolder.setOnClickListener {
             binding.settingsPreventPhoneFromSleeping.toggle()
-            config.preventPhoneFromSleeping = binding.settingsPreventPhoneFromSleeping.isChecked
+            val enabled = binding.settingsPreventPhoneFromSleeping.isChecked
+            config.preventPhoneFromSleeping = enabled
+            keepScreenOnChanged(enabled)
         }
     }
 }

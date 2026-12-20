@@ -72,6 +72,46 @@ class ExpressionEvaluatorTest {
     }
 
     @Test
+    fun rootsBeyondDoubleRangeKeepTheirDecimalScale() {
+        assertResult("1E+200", "√(10^400)")
+        assertResult("1.5E+200", "√(2.25×10^400)")
+    }
+
+    @Test
+    fun verySmallRootsKeepANonzeroEstimate() {
+        assertResult("1E-200", "√(10^−400)")
+        assertResult("2E-160", "√(4×10^−320)")
+    }
+
+    @Test
+    fun zeroAndNegativeRootsKeepTheExistingBehavior() {
+        assertResult("0", "√0")
+        assertFails(Reason.INVALID, "√(−10^400)")
+    }
+
+    @Test
+    fun zeroToNegativePowersIsDivisionByZero() {
+        assertFails(Reason.DIVISION_BY_ZERO, "0^−1")
+        assertFails(Reason.DIVISION_BY_ZERO, "0^−0.5")
+        assertFails(Reason.DIVISION_BY_ZERO, "0^(−10^−400)")
+    }
+
+    @Test
+    fun zeroBaseUsesTheExactExponentSignEvenForTinyPowers() {
+        assertResult("0", "0^0.5")
+        assertResult("0", "0^(10^−400)")
+        assertResult("1", "0^0")
+    }
+
+    @Test
+    fun negativeBaseKeepsRealNumberRulesBeforeFloatingPointConversion() {
+        assertFails(Reason.INVALID, "(−10^−400)^0.5")
+        assertFails(Reason.INVALID, "(−2)^0.5")
+        assertResult("-8", "(−2)^3")
+        assertResult("2", "4^0.5")
+    }
+
+    @Test
     fun errors() {
         assertFails(Reason.DIVISION_BY_ZERO, "5÷0")
         assertFails(Reason.DIVISION_BY_ZERO, "5÷(2−2)")

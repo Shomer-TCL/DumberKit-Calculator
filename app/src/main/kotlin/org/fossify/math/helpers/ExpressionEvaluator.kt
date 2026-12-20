@@ -27,6 +27,7 @@ object ExpressionEvaluator {
 
     private val MATH: MathContext = MathContext.DECIMAL128
     private val MAX_POWER = BigDecimal(9999)
+    private const val MAX_NESTING = 64
 
     class EvaluationException(val reason: Reason) : Exception(reason.name)
 
@@ -52,6 +53,7 @@ object ExpressionEvaluator {
 
     private class Parser(private val input: String) {
         private var pos = 0
+        private var nesting = 0
 
         fun isAtEnd() = pos >= input.length
 
@@ -106,8 +108,21 @@ object ExpressionEvaluator {
             }
         }
 
-        // unary := ('−' | '+') unary | '√' unary | power   (so −2^2 = −4)
+        // All nesting paths (groups, unary operators, and powers) reenter here; flat sums do not accumulate depth.
         private fun parseUnary(): Term {
+            if (nesting >= MAX_NESTING) {
+                throw EvaluationException(Reason.INVALID)
+            }
+            nesting++
+            try {
+                return parseUnaryTerm()
+            } finally {
+                nesting--
+            }
+        }
+
+        // unary := ('−' | '+') unary | '√' unary | power   (so −2^2 = −4)
+        private fun parseUnaryTerm(): Term {
             if (accept(MINUS)) {
                 val term = parseUnary()
                 return Term(term.value.negate(), term.isPercent)
@@ -183,16 +198,25 @@ object ExpressionEvaluator {
             throw EvaluationException(Reason.TOO_BIG)
         }
 
+        // Keep exact zero and the exponent's sign before converting any fraction to Double.
+        if (base.signum() == 0) {
+            return when {
+                exponent.signum() < 0 -> throw EvaluationException(Reason.DIVISION_BY_ZERO)
+                exponent.signum() == 0 -> BigDecimal.ONE
+                else -> BigDecimal.ZERO
+            }
+        }
+
         val isWhole = exponent.stripTrailingZeros().scale() <= 0
         if (isWhole) {
             val n = exponent.toInt()
             if (n < 0) {
-                if (base.signum() == 0) {
-                    throw EvaluationException(Reason.DIVISION_BY_ZERO)
-                }
                 return BigDecimal.ONE.divide(base.pow(-n, MATH), MATH)
             }
             return base.pow(n, MATH)
+        }
+        if (base.signum() < 0) {
+            throw EvaluationException(Reason.INVALID)
         }
 
         // fractions of a power go through doubles, enough for a phone calculator
@@ -214,13 +238,37 @@ object ExpressionEvaluator {
             return BigDecimal.ZERO
         }
 
-        // Newton's method from the double estimate, exact for perfect squares like √2.25
-        var x = BigDecimal(Math.sqrt(value.toDouble()), MATH)
+        // Newton's method from a nonzero finite estimate, exact for perfect squares like √2.25.
+        var x = squareRootEstimate(value)
         val two = BigDecimal(2)
         repeat(SQRT_ITERATIONS) {
             x = x.add(value.divide(x, MATH), MATH).divide(two, MATH)
         }
         return x.round(MathContext(MATH.precision - 2, RoundingMode.HALF_EVEN))
+    }
+
+    private fun squareRootEstimate(value: BigDecimal): BigDecimal {
+        val approximate = value.toDouble()
+        if (approximate.isFinite() && approximate >= java.lang.Double.MIN_NORMAL) {
+            return BigDecimal(Math.sqrt(approximate), MATH)
+        }
+
+        // Scale by an even decimal exponent before going through Double. The scaled mantissa
+        // is in [1, 100), and the square-root exponent is half the removed exponent.
+        val exponent = value.precision().toLong() - value.scale().toLong() - 1L
+        val half = Math.floorDiv(exponent, 2L)
+        val shift = -2L * half
+        if (shift !in Int.MIN_VALUE.toLong()..Int.MAX_VALUE.toLong() ||
+            half !in Int.MIN_VALUE.toLong()..Int.MAX_VALUE.toLong()
+        ) {
+            throw EvaluationException(Reason.TOO_BIG)
+        }
+        return try {
+            val scaled = value.scaleByPowerOfTen(shift.toInt())
+            BigDecimal(Math.sqrt(scaled.toDouble()), MATH).scaleByPowerOfTen(half.toInt())
+        } catch (_: ArithmeticException) {
+            throw EvaluationException(Reason.TOO_BIG)
+        }
     }
 
     private const val SQRT_ITERATIONS = 5
