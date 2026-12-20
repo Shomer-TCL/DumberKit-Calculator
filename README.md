@@ -1,11 +1,11 @@
 > **Shomer copy for the TCL Flip 2.** This is a copy of [DumberKit: Calculator](https://github.com/lbockaj/DumberKit-Calculator)
 > by lbockaj (built on [Fossify Calculator](https://github.com/FossifyOrg/Calculator)), adapted for the TCL Flip 2
 > (no touch, no Menu key). The licence is unchanged (GPL-3.0, see LICENSE). Changes in this copy:
-> - App id `com.shomer.calculator` (debug builds `.debug`), so it installs beside the original.
+> - App ID `com.shomer.calculator` in every variant, so it installs beside the upstream app.
 > - The left soft key opens the menu wherever the Menu key did (calculator, unit converter).
 > - The currency converter tab is removed, and with it the INTERNET permission and the network security config.
 > - ←/→ switch the tabs going round (once per press); on the converter and settings tabs OK acts on release, a held OK
->   does not also click, and ↑/↓ move one row at a time (the About page scrolls about 60 dp per press).
+>   does not also click, and ↑/↓ move one row at a time.
 > - No new number-key shortcuts.
 
 # DumberKit: Calculator
@@ -44,7 +44,7 @@ countries).
 | **Back** | Delete the last character, or the whole result; with nothing typed it closes the app |
 | **Hold Back** | Clear everything |
 | **↑ / ↓** | Go through the history above the input |
-| **Menu** | Symbols and functions, copy the result, clear the history |
+| **Left soft key** (or **Menu**) | Symbols and functions, copy the result, clear the history |
 
 The result replaces the calculation in the input, and the calculation moves up into the history. Keep typing an
 operator to go on with the result, or a digit to start a new calculation. The usual order of operations applies:
@@ -86,7 +86,7 @@ both directions.
 | **Hold \*** | Make a temperature negative |
 | **Back** | Delete the last digit; with nothing typed it goes back to the list |
 | **Hold Back** | Clear the value |
-| **Menu** | Swap units, use the result in the calculator, clear the value |
+| **Left soft key** (or **Menu**) | Swap units, use the result in the calculator, clear the value |
 
 *Use in the calculator* takes the converted value over to the calculator tab, ready to compute with.
 
@@ -102,7 +102,6 @@ colors, end with **Cancel** / **Save** rows instead of icons in the top bar.
 - **Allow touch input** – off by default. Turn it on if you'd like to use the touchscreen in the app too.
 - **Show key hints** – the short line of key hints at the bottom of the unit converter.
 - **Vibrate on button press** and **Prevent phone from sleeping** while the app is open.
-- **About** – the version and a full list of the keys on every screen.
 
 ## What else it does
 
@@ -115,21 +114,41 @@ colors, end with **Cancel** / **Save** rows instead of icons in the top bar.
 
 ## Install
 
-1. Download `dumberkit-calculator.apk` from the [latest release](../../releases/latest).
-2. Open it on the phone and allow installing apps from that source when Android asks.
-3. Start **Calculator** with the blue icon.
+Get the FOSS Calculator APK from [Releases](../../releases), then open it on the phone and allow installation
+from that source if Android prompts. The launcher shows **Calculator** with a blue icon on a fresh install.
+Requires Android 8.0 (API 26) or newer. A debug APK has the same app ID as a manual release and cannot update
+an installed copy signed with a different key.
 
-Requires Android 8.0 or newer.
+## ROM integration
 
-## Build
+- **Package:** `com.shomer.calculator`. When a ROM launcher needs an explicit component for the default color,
+  use `com.shomer.calculator/.activities.SplashActivity.Blue`. Prefer resolving the standard
+  `MAIN` / `LAUNCHER` intent by package when possible because choosing another icon changes the active alias.
+- **Placement and signing:** A normal sideload or ordinary preinstalled app works. No privileged placement,
+  platform certificate, or `privapp-permissions*.xml` entry is required for Calculator.
+- **Roles and services:** No default role, device-owner assignment, ROM service, or JoySystemUI integration is
+  required. Calculations and conversions are offline. The app handles standard Android digit, D-pad, Back,
+  and left-soft-key events; the ROM only needs to deliver those key events normally.
+- **Device verification:** CI uses an Android 11 emulator. Check keypad timing, soft keys, and the small display
+  on a physical Flip 2 before treating a ROM build as device-verified.
+
+## Build and test
+
+Use JDK 21 and Android SDK 36. Test locally with the checked-in Gradle wrapper:
 
 ```bash
-./gradlew assembleFossRelease
+./gradlew :app:testFossDebugUnitTest :app:assembleFossDebug
+# With a disposable Android emulator connected:
+python3 .github/scripts/calculator-e2e.py
 ```
 
-The release build is signed with the key from `keystore.properties` (see `keystore.properties_sample`), the APK
-ends up in `app/build/outputs/apk/foss/release/`. The expression, key handling, history navigation, and localized decimal display are covered by unit tests:
-`./gradlew testFossDebugUnitTest`.
+The **Calculator tests** workflow runs the JVM tests and builds a debug APK, then installs it on Android 11
+and checks actual keypad input, calculation/history output, and all three tabs. It does not publish or use
+release signing keys.
+
+To prepare a release manually, run `./gradlew :app:assembleFossRelease`. Configure your own signing using
+`keystore.properties_sample` if needed; without release signing configuration the result is unsigned. APKs
+are under `app/build/outputs/apk/foss/`.
 
 ## License
 
