@@ -13,7 +13,7 @@
 
 [![Buy Me a Coffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-ffdd00?style=for-the-badge&logo=buy-me-a-coffee&logoColor=black)](https://ko-fi.com/lbockaj)
 
-Calculator apps are made of on-screen buttons. On a keypad phone like the Qin F21, Dumber Mini or Doov R77 Pro you
+Calculator apps are made of on-screen buttons. On a keypad phone like the TCL Flip 2, Qin F21 or Dumber Mini you
 end up steering a cursor from button to button with the D-pad, even though the phone has real number keys right
 under the screen. DumberKit: Calculator throws the button grid away: you type the calculation straight on the
 keypad, the way [Calc-U-Later](https://github.com/kouta-kun/Calc-U-Later) does it, and press OK for the result.
