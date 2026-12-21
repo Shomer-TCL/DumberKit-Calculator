@@ -112,6 +112,13 @@ class ExpressionEvaluatorTest {
     }
 
     @Test
+    fun nestedExponentsBeyondDecimalScaleAreReportedAsTooBig() {
+        assertFails(Reason.TOO_BIG, "((9^9999)^9999)^9999")
+        assertFails(Reason.TOO_BIG, "((9^−9999)^9999)^9999")
+        assertResult("1E+200", "(10^100)^2")
+    }
+
+    @Test
     fun errors() {
         assertFails(Reason.DIVISION_BY_ZERO, "5÷0")
         assertFails(Reason.DIVISION_BY_ZERO, "5÷(2−2)")

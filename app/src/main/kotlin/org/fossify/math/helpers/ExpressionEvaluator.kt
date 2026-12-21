@@ -33,7 +33,14 @@ object ExpressionEvaluator {
 
     enum class Reason { INVALID, DIVISION_BY_ZERO, TOO_BIG }
 
-    fun evaluate(expression: String): BigDecimal {
+    fun evaluate(expression: String): BigDecimal = try {
+        evaluateDecimal(expression)
+    } catch (_: ArithmeticException) {
+        // MathContext bounds precision, but a nested operation can still exceed BigDecimal's scale.
+        throw EvaluationException(Reason.TOO_BIG)
+    }
+
+    private fun evaluateDecimal(expression: String): BigDecimal {
         val input = expression.trim()
         if (input.isEmpty()) {
             throw EvaluationException(Reason.INVALID)

@@ -60,9 +60,17 @@ def main():
         raise AssertionError("Installing the FOSS debug APK did not succeed.")
 
     adb("shell", "wm", "dismiss-keyguard")
+    launcher_query = adb(
+        "shell", "cmd", "package", "query-activities", "--brief", "--query-flags", "0",
+        "-a", "android.intent.action.MAIN", "-c", "android.intent.category.LAUNCHER", "-p", PACKAGE,
+    )
+    launchers = [line.strip() for line in launcher_query.splitlines() if line.strip().startswith(PACKAGE + "/")]
+    if len(launchers) != 1:
+        raise AssertionError(f"Expected one enabled launcher alias; got {launcher_query}")
+    print(f"Launcher resolved: {launchers[0]}", flush=True)
     launch = adb(
         "shell", "am", "start", "-W", "-a", "android.intent.action.MAIN",
-        "-c", "android.intent.category.LAUNCHER", "-p", PACKAGE,
+        "-c", "android.intent.category.LAUNCHER", "-n", launchers[0],
     )
     if not re.search(r"(?m)^Status: ok$", launch):
         raise AssertionError(f"Could not launch {PACKAGE}: {launch}")
@@ -88,3 +96,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+
