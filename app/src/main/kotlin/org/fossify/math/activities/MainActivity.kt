@@ -311,7 +311,8 @@ class MainActivity : SimpleActivity() {
         }
         val isUp = event.action == KeyEvent.ACTION_UP && !event.isCanceled
         return when (event.keyCode) {
-            KeyEvent.KEYCODE_BACK -> {
+            // the right soft key does the same as Back here
+            KeyEvent.KEYCODE_BACK, KeyEvent.KEYCODE_SOFT_RIGHT -> {
                 if (isUp) showTab(TAB_CALCULATOR)
                 true
             }
@@ -398,6 +399,11 @@ class MainActivity : SimpleActivity() {
 
             KeyEvent.KEYCODE_DEL -> {
                 if (isDown) edit { input.backspace() }
+            }
+
+            // the right soft key clears the input (AC), like holding Back
+            KeyEvent.KEYCODE_SOFT_RIGHT -> {
+                if (isFirstDown) edit { input.clear() }
             }
 
             KeyEvent.KEYCODE_DPAD_UP -> if (isDown) moveInHistory(-1)
