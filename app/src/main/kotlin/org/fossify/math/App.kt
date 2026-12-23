@@ -39,6 +39,8 @@ class App : FossifyApp() {
 
     override fun onCreate() {
         super.onCreate()
+        // every activity, Commons' too: TCL's MenuBar never shows
+        org.fossify.math.helpers.TclMenuBar.install(this)
         useBlueIconByDefault()
         migrateRenamedIconAliases()
         useSystemThemeByDefault()
