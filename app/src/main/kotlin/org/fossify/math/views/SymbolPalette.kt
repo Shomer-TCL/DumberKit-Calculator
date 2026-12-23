@@ -24,10 +24,11 @@ import org.fossify.math.helpers.dpadHighlight
 import org.fossify.math.helpers.symbolPaletteDigit
 
 /**
- * Hold '*': the operators and functions as square tiles laid out like the keypad (1 2 3 / 4 5 6 / 7 8 9 / 0). A symbol
- * is picked with the digit at its place, or with the arrows and OK; a new press of '*' or Back closes it.
+ * Hold '#': the operators and functions as square tiles laid out like the keypad (1 2 3 / 4 5 6 / 7 8 9 / 0). A symbol
+ * is picked with the digit at its place, or with the arrows and OK; a new press of '#', Back or the
+ * right soft key closes it.
  *
- * It's a layer over the calculator, not a dialog: it can open while '*' is still held, and a dialog window opened
+ * It's a layer over the calculator, not a dialog: it can open while '#' is still held, and a dialog window opened
  * during a key press gets no keys on some Android versions. The activity hands it all keys while it's shown.
  */
 class SymbolPalette @JvmOverloads constructor(context: Context, attrs: AttributeSet? = null) : FrameLayout(context, attrs) {
@@ -40,6 +41,9 @@ class SymbolPalette @JvmOverloads constructor(context: Context, attrs: Attribute
     private var onPick: ((Symbol) -> Unit)? = null
 
     private val presses = PalettePress<Symbol>()
+
+    /** After the palette has gone, picked from or not. */
+    var onHidden: (() -> Unit)? = null
 
     val isShowing get() = visibility == View.VISIBLE
 
@@ -61,6 +65,7 @@ class SymbolPalette @JvmOverloads constructor(context: Context, attrs: Attribute
         cancelKeyPress()
         beGone()
         removeAllViews()
+        onHidden?.invoke()
     }
 
     fun cancelKeyPress() = presses.cancel()
@@ -75,7 +80,7 @@ class SymbolPalette @JvmOverloads constructor(context: Context, attrs: Attribute
         if (isDown && repeat == 0) cancelKeyPress()
 
         when (key.code) {
-            KeyEvent.KEYCODE_STAR, KeyEvent.KEYCODE_BACK -> {
+            KeyEvent.KEYCODE_POUND, KeyEvent.KEYCODE_BACK, KeyEvent.KEYCODE_SOFT_RIGHT -> {
                 if (presses.close(key, isDown, isUp, repeat, canceled)) hide()
             }
 

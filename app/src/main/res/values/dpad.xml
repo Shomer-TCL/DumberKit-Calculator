@@ -2,6 +2,7 @@
 <resources>
     <item name="dpad_touch_blocker" type="id" />
     <item name="dpad_focus_prepared" type="id" />
+    <item name="dpad_soft_keys_prepared" type="id" />
     <!-- Compact sizes for the TCL Flip 2 (240x320) -->
     <dimen name="dpad_toolbar_height">28dp</dimen>
     <dimen name="dpad_title_text_size">15sp</dimen>
@@ -15,9 +16,25 @@
     <!-- hold *: the square tiles of the symbol palette -->
     <dimen name="dpad_palette_tile_size">48dp</dimen>
     <dimen name="dpad_palette_tile_margin">4dp</dimen>
-    <!-- bottom bar of the tabs, icons only -->
-    <dimen name="dpad_tabs_height">28dp</dimen>
-    <dimen name="dpad_tab_icon_size">22dp</dimen>
+    <!-- the soft key labels at the bottom of every screen, and the picture of the arrow keys above them -->
+    <dimen name="dpad_soft_keys_height">26dp</dimen>
+    <dimen name="dpad_diamond_size">76dp</dimen>
+    <style name="DpadSoftKey">
+        <item name="android:layout_height">match_parent</item>
+        <item name="android:focusable">false</item>
+        <item name="android:maxLines">1</item>
+        <item name="android:ellipsize">end</item>
+        <item name="android:textSize">14sp</item>
+        <item name="android:textStyle">bold</item>
+    </style>
+    <style name="DpadKeyLegend">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:gravity">center</item>
+        <item name="android:maxLines">2</item>
+        <item name="android:textSize">13sp</item>
+    </style>
     <dimen name="dpad_home_row_height">40dp</dimen>
     <dimen name="dpad_home_icon_size">26dp</dimen>
     <dimen name="dpad_home_text_size">18sp</dimen>

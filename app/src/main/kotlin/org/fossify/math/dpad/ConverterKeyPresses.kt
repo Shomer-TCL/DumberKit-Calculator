@@ -36,7 +36,7 @@ internal class ConverterKeyPresses<T : Any> {
 }
 
 internal fun isConverterDecimal(code: Int): Boolean = when (code) {
-    KeyEvent.KEYCODE_POUND, KeyEvent.KEYCODE_PERIOD, KeyEvent.KEYCODE_COMMA,
+    KeyEvent.KEYCODE_STAR, KeyEvent.KEYCODE_PERIOD, KeyEvent.KEYCODE_COMMA,
     KeyEvent.KEYCODE_NUMPAD_DOT, KeyEvent.KEYCODE_NUMPAD_COMMA -> true
     else -> false
 }

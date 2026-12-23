@@ -1,6 +1,8 @@
 package org.fossify.math.helpers
 
 import android.content.res.ColorStateList
+import android.os.Build
+import android.os.SystemClock
 import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
@@ -23,6 +25,7 @@ import org.fossify.math.R
  * in the primary color was hard to read on the tinted background. Our own dialogs set up their focus themselves.
  */
 fun prepareWindowForKeys(root: View) {
+    softKeysClose(root)
     val rows = ArrayList<View>()
     val buttons = ArrayList<View>()
     fun collect(view: View) {
@@ -92,5 +95,33 @@ fun prepareWindowForKeys(root: View) {
     if (focused == null || focused is Button || focused is ScrollView || focused is NestedScrollView) {
         val target = rows.firstOrNull { it is CompoundButton && it.isChecked } ?: rows.firstOrNull()
         target?.requestFocus()
+    }
+}
+
+/** A menu or dialog closes with either soft key too, when nothing in it takes the key: the labels are under it then. */
+private fun softKeysClose(root: View) {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P || root.getTag(R.id.dpad_soft_keys_prepared) != null) {
+        return
+    }
+    root.setTag(R.id.dpad_soft_keys_prepared, true)
+    var pressed = 0
+    root.addOnUnhandledKeyEventListener { view, event ->
+        if (event.keyCode != KeyEvent.KEYCODE_SOFT_LEFT && event.keyCode != KeyEvent.KEYCODE_SOFT_RIGHT) {
+            return@addOnUnhandledKeyEventListener false
+        }
+        if (event.action == KeyEvent.ACTION_DOWN) {
+            // a held key that opened this window isn't a press in it
+            if (event.repeatCount == 0) pressed = event.keyCode
+        } else if (event.action == KeyEvent.ACTION_UP) {
+            val close = pressed == event.keyCode && !event.isCanceled
+            pressed = 0
+            if (close) {
+                // the window's own Back handling closes it
+                val now = SystemClock.uptimeMillis()
+                view.dispatchKeyEvent(KeyEvent(now, now, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_BACK, 0))
+                view.dispatchKeyEvent(KeyEvent(now, now, KeyEvent.ACTION_UP, KeyEvent.KEYCODE_BACK, 0))
+            }
+        }
+        true
     }
 }

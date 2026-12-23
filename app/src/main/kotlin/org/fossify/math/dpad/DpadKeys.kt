@@ -19,9 +19,6 @@ import kotlin.math.roundToInt
 fun isOk(keyCode: Int) = keyCode == KeyEvent.KEYCODE_DPAD_CENTER || keyCode == KeyEvent.KEYCODE_ENTER ||
     keyCode == KeyEvent.KEYCODE_NUMPAD_ENTER
 
-/** [index] moved by [delta] within 0 until [count], going round at both ends. */
-fun wrapIndex(index: Int, delta: Int, count: Int) = Math.floorMod(index + delta, count)
-
 /**
  * OK on the focused row: a short press clicks on release; holding it runs the row's long-click once (on the first key
  * repeat) and the release after that does nothing. Text fields and rows that can't be clicked keep the platform's

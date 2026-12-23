@@ -4,12 +4,26 @@
     <string name="dpad_calculator_empty">Type a calculation with the keypad. Your calculations will be listed here.</string>
     <string name="dpad_error_invalid">Incomplete calculation</string>
     <string name="dpad_error_too_big">The number is too big</string>
-    <string name="dpad_more_functions">Symbols and functions (hold *)</string>
+    <string name="dpad_more_functions">Symbols (hold #)</string>
     <string name="dpad_clear_history">Clear history</string>
     <string name="dpad_clear_history_question">Delete all calculations from the history?</string>
     <string name="dpad_function_sign">±  Negative number</string>
+    <string name="dpad_history">History</string>
+    <string name="dpad_arrows_description">Arrow keys: up plus, down minus, left divide, right times. Center key: equals</string>
+    <string name="dpad_star_decimal">decimal</string>
+    <!-- the labels over the soft keys and the center key -->
+    <string name="dpad_key_menu">Menu</string>
+    <string name="dpad_key_equals" translatable="false">=</string>
+    <string name="dpad_key_clear">Clear</string>
+    <string name="dpad_key_use">Use</string>
+    <string name="dpad_key_insert">Insert</string>
+    <string name="dpad_key_close">Close</string>
+    <string name="dpad_key_open">Open</string>
+    <string name="dpad_key_select">Select</string>
+    <string name="dpad_key_back">Back</string>
+    <string name="dpad_key_units">Units</string>
     <!-- unit converter -->
-    <string name="dpad_hint_converter">←/→ unit · OK all units · * swap · # decimal</string>
+    <string name="dpad_hint_converter">←/→ unit · OK all units · * decimal · # swap</string>
     <string name="dpad_clear_value">Clear the value</string>
     <!-- settings -->
     <string name="dpad_touch_input">Allow touch input</string>

@@ -11,9 +11,9 @@ import java.math.BigDecimal
 import java.math.MathContext
 
 /**
- * The expression typed on the keypad, the way Calc-U-Later does it: digits go in directly, '*' puts in an operator and
- * each further press turns it into the next one (+ − × ÷), '#' is the decimal point. The text uses '.' for the decimal
- * point and E for big results (1.2E+20); the screen shows it with the phone's separators.
+ * The expression typed on the keypad: digits go in directly, the arrows are the operators, '*' is the decimal point and
+ * '#' the sign. The text uses '.' for the decimal point and E for big results (1.2E+20); the screen shows it with the
+ * phone's separators.
  */
 class CalculatorInput(expression: String = "", evaluated: Boolean = false) {
     var expression = expression
@@ -65,18 +65,20 @@ class CalculatorInput(expression: String = "", evaluated: Boolean = false) {
         }
     }
 
-    /** '*': a new operator after a number, or the next one in place of the last operator. */
-    fun rotateOperator() {
-        isResult = false
-        val last = last
-        when {
-            last == null -> expression = MINUS.toString()
-            isUnaryMinus(expression.length - 1) -> expression = expression.dropLast(1)
-            last in ROTATION -> expression = expression.dropLast(1) + ROTATION[(ROTATION.indexOf(last) + 1) % ROTATION.size]
-            last == POWER -> expression = expression.dropLast(1) + PLUS
-            last == '.' -> expression = expression.dropLast(1) + PLUS
-            last == '(' || last == ROOT -> expression += MINUS
-            else -> expression += PLUS
+    /**
+     * An arrow key: [operator] after a number, or in place of the operator typed last (a second thought). − where only a
+     * number can start makes it negative.
+     */
+    fun arrowOperator(operator: Char) {
+        val lone = !isResult && isUnaryMinus(expression.length - 1)
+        val beforeSign = if (lone) expression.dropLast(1) else expression
+        val startsNumber = beforeSign.lastOrNull().let { it == null || it == '(' || it == ROOT }
+        if (startsNumber) {
+            expression = if (operator == MINUS) beforeSign + MINUS else beforeSign
+            isResult = false
+        } else {
+            expression = beforeSign
+            binaryOperator(operator)
         }
     }
 
@@ -271,7 +273,6 @@ class CalculatorInput(expression: String = "", evaluated: Boolean = false) {
     }
 
     companion object {
-        private val ROTATION = listOf(PLUS, MINUS, TIMES, DIVIDE)
         private val OPERATION_CHARS = setOf(PLUS, MINUS, TIMES, DIVIDE, POWER, ROOT, PERCENT, '(')
 
         /** Results keep 15 significant digits, like Fossify Calculator shows them. */

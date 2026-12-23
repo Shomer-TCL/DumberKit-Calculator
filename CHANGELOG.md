@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.1.2] - 2026-12-23
+### Changed
+- The arrows type the operators: up +, down −, right ×, left ÷, shown as a small diamond under the calculation
+- `*` is the decimal point and `#` changes the sign; hold `#` for the symbols
+- A bar at the bottom says what the two soft keys and the centre key do; the right soft key clears
+- The unit converter and the settings open from the menu instead of with ← / →
+- The history opens from the menu, or with ↑ while nothing is typed
+- Converter: `*` is the decimal point, `#` swaps the units, as in the calculator
+
 ## [1.1.1] - 2026-12-03
 Shomer copy for the TCL Flip 2.
 

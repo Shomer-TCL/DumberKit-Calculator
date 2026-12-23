@@ -2,9 +2,15 @@ package org.fossify.math.activities
 
 import android.annotation.SuppressLint
 import android.content.Intent
+import android.graphics.Typeface
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.text.SpannableStringBuilder
+import android.text.Spanned
+import android.text.style.ForegroundColorSpan
+import android.text.style.RelativeSizeSpan
+import android.text.style.StyleSpan
 import android.util.TypedValue
 import android.view.KeyEvent
 import android.view.ViewGroup
@@ -14,13 +20,8 @@ import androidx.recyclerview.widget.RecyclerView
 import java.util.concurrent.atomic.AtomicLong
 import me.grantland.widget.AutofitHelper
 import org.fossify.commons.dialogs.ConfirmationDialog
-import org.fossify.commons.databinding.BottomTablayoutItemBinding
 import org.fossify.commons.extensions.appLaunched
-import org.fossify.commons.extensions.beGone
 import org.fossify.commons.extensions.copyToClipboard
-import org.fossify.commons.extensions.getBottomNavigationBackgroundColor
-import org.fossify.commons.extensions.onTabSelectionChanged
-import org.fossify.commons.extensions.updateBottomTabItemColors
 import org.fossify.commons.extensions.beVisibleIf
 import org.fossify.commons.extensions.getProperPrimaryColor
 import org.fossify.commons.extensions.getProperTextColor
@@ -34,6 +35,7 @@ import org.fossify.math.R
 import org.fossify.math.adapters.HistoryAdapter
 import org.fossify.math.databases.CalculatorDatabase
 import org.fossify.math.databinding.ActivityMainBinding
+import org.fossify.math.views.KeyDiamond
 import org.fossify.math.views.SymbolPalette
 import org.fossify.math.extensions.calculatorDB
 import org.fossify.math.extensions.config
@@ -53,6 +55,8 @@ import org.fossify.math.helpers.ExpressionEvaluator.Reason
 import org.fossify.math.helpers.dpadCompactTopBar
 import org.fossify.math.helpers.getDecimalSeparator
 import org.fossify.math.helpers.dpadPopupMenu
+import org.fossify.math.helpers.setLabels
+import org.fossify.math.helpers.updateColors
 import org.fossify.math.models.History
 import org.fossify.math.dpad.EqualsPress
 import org.fossify.math.dpad.MenuPress
@@ -62,18 +66,17 @@ import org.fossify.math.dpad.enclosingPage
 import org.fossify.math.dpad.isEqualsShortcut
 import org.fossify.math.dpad.isMenuShortcut
 import org.fossify.math.dpad.pageStep
-import org.fossify.math.dpad.wrapIndex
 import org.fossify.math.pages.SettingsPage
 import org.fossify.math.pages.UnitTypesPage
 
 /**
- * Three tabs like in DumberKit Contacts, ←/→ switch them (going round): the calculator, the unit converter and the
- * settings.
+ * The calculator, with the unit converter and the settings one step away in its menu.
  *
- * The calculator is typed on the keypad like Calc-U-Later: digits directly, '*' an operator (each further press the
- * next one: + − × ÷), '#' the decimal point, OK the result, Back deletes. Hold '*' for %, ^, √, parentheses and ±.
- * ↑/↓ go through the history. The left soft key (or Menu) opens the menu. In the other tabs Back returns to the
- * calculator.
+ * Everything is typed on the phone's keys, laid out as on other keypad phones: digits directly, the arrows are the
+ * operators (↑ + ↓ − → × ← ÷), OK the result, '*' the decimal point, '#' plus or minus, Back deletes. Hold '#' for %, ^,
+ * √ and parentheses. The left soft key (or Menu) opens the menu, the right one clears. The history opens from the menu,
+ * or with ↑ while nothing is typed; ↑/↓ then go through it, OK takes the entry and Back returns to what was typed.
+ * In the converter and the settings Back returns to the calculator.
  */
 class MainActivity : SimpleActivity() {
     private val screenAwake = ScreenAwake { window.setCalculatorKeepScreenOn(it) }
@@ -97,7 +100,7 @@ class MainActivity : SimpleActivity() {
     private var historyOwner = 0L
 
     // Track each physical press so a held or canceled key never also performs the tap.
-    private val starPress = CalculatorKeyPress()
+    private val poundPress = CalculatorKeyPress()
     private val backPress = CalculatorKeyPress()
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -105,12 +108,12 @@ class MainActivity : SimpleActivity() {
         historyOwner = CalculatorDatabase.claimHistoryOwner()
         setContentView(binding.root)
         appLaunched(BuildConfig.APPLICATION_ID)
-        // a margin, not padding: the tabs have a fixed height, padding squeezed them under the navigation bar
-        setupEdgeToEdge(moveBottomSystem = listOf(binding.mainTabsHolder))
+        // a margin, not padding: the bar has a fixed height, padding squeezed it under the navigation bar
+        setupEdgeToEdge(moveBottomSystem = listOf(binding.mainSoftKeys.root))
         unitTypesPage = UnitTypesPage(this, binding.unitTypesPage)
         settingsPage = SettingsPage(this, binding.settingsPage, screenAwake::changed)
-        setupTabs()
-        showTab((savedInstanceState?.getInt(CURRENT_TAB) ?: TAB_CALCULATOR).coerceIn(TAB_ICONS.indices))
+        binding.symbolPalette.onHidden = ::updateKeyLabels
+        showTab((savedInstanceState?.getInt(CURRENT_TAB) ?: TAB_CALCULATOR).coerceIn(TAB_TITLES.indices))
 
         if (savedInstanceState == null) {
             // a fresh start: the history and the calculation of the last time are gone (also when Android closed
@@ -169,7 +172,8 @@ class MainActivity : SimpleActivity() {
         historyAdapter.notifyItemRangeChanged(0, historyAdapter.itemCount)
         unitTypesPage.refresh()
         settingsPage.refresh()
-        setupTabColors()
+        binding.mainSoftKeys.updateColors()
+        updateKeyLegend()
         focusCurrentTab(resetConverter = false)
 
         screenAwake.resume(config.preventPhoneFromSleeping)
@@ -226,47 +230,38 @@ class MainActivity : SimpleActivity() {
         }
     }
 
-    private fun setupTabs() {
-        // a horizontal scroll view makes itself focusable whatever the layout says
-        binding.mainTabsHolder.isFocusable = false
-        binding.mainTabsHolder.isFocusableInTouchMode = false
-        TAB_ICONS.forEachIndexed { index, icon ->
-            binding.mainTabsHolder.newTab().setCustomView(org.fossify.commons.R.layout.bottom_tablayout_item).apply tab@{
-                BottomTablayoutItemBinding.bind(customView!!).apply {
-                    tabItemIcon.setImageResource(icon)
-                    // icons only, like in Contacts: more room for the calculator on a small screen
-                    tabItemLabel.beGone()
-                    tabItemIcon.contentDescription = getString(TAB_TITLES[index])
-                    val iconSize = resources.getDimensionPixelSize(R.dimen.dpad_tab_icon_size)
-                    tabItemIcon.layoutParams = tabItemIcon.layoutParams.apply {
-                        width = iconSize
-                        height = iconSize
-                    }
-                    (tabItemHolder.layoutParams as? ViewGroup.MarginLayoutParams)?.topMargin = 0
-                }
-                binding.mainTabsHolder.addTab(this@tab, false)
-                // tabs switch with left/right, they are never a D-pad stop themselves
-                view.isFocusable = false
-                view.isFocusableInTouchMode = false
-            }
-        }
-
-        binding.mainTabsHolder.onTabSelectionChanged(
-            tabUnselectedAction = { updateBottomTabItemColors(it.customView, false, TAB_ICONS[it.position]) },
-            tabSelectedAction = {
-                updateBottomTabItemColors(it.customView, true, TAB_ICONS[it.position])
-                if (it.position != currentTab) {
-                    showTab(it.position)
-                }
-            }
-        )
+    /** What '*' and '#' type, on both sides of the arrow keys; can be turned off in the settings (Show key hints). */
+    private fun updateKeyLegend() {
+        binding.keyLegend.beVisibleIf(config.dpadShowKeyHints)
+        val color = getProperTextColor()
+        binding.starLegend.setTextColor(color)
+        binding.poundLegend.setTextColor(color)
+        binding.starLegend.text = keyLegend("*", getDecimalSeparator(), getString(R.string.dpad_star_decimal))
+        binding.poundLegend.text = keyLegend("#", "±", "+/−")
+        binding.keyDiamond.invalidate()
     }
 
-    private fun setupTabColors() {
-        (0 until binding.mainTabsHolder.tabCount).forEach { index ->
-            updateBottomTabItemColors(binding.mainTabsHolder.getTabAt(index)?.customView, index == currentTab, TAB_ICONS[index])
+    /** "* ." with the key in the accent color, and under it in words. */
+    private fun keyLegend(key: String, types: String, words: String) = SpannableStringBuilder().apply {
+        append(key, StyleSpan(Typeface.BOLD), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        setSpan(ForegroundColorSpan(getProperPrimaryColor()), 0, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        append("  ")
+        append(types, StyleSpan(Typeface.BOLD), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        setSpan(RelativeSizeSpan(LEGEND_KEY_SIZE), 0, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        append("\n")
+        append(words)
+    }
+
+    /** The bar at the bottom always says what the soft keys and the centre key do right now. */
+    private fun updateKeyLabels() {
+        val keys = binding.mainSoftKeys
+        when {
+            binding.symbolPalette.isShowing -> keys.setLabels(0, R.string.dpad_key_insert, R.string.dpad_key_close)
+            currentTab == TAB_CONVERTER -> keys.setLabels(R.string.dpad_key_menu, R.string.dpad_key_open, R.string.dpad_key_back)
+            currentTab == TAB_SETTINGS -> keys.setLabels(R.string.dpad_key_menu, R.string.dpad_key_select, R.string.dpad_key_back)
+            isBrowsingHistory -> keys.setLabels(R.string.dpad_key_menu, R.string.dpad_key_use, R.string.dpad_key_back)
+            else -> keys.setLabels(R.string.dpad_key_menu, R.string.dpad_key_equals, R.string.dpad_key_clear)
         }
-        binding.mainTabsHolder.setBackgroundColor(getBottomNavigationBackgroundColor())
     }
 
     private fun showTab(tab: Int) {
@@ -279,14 +274,10 @@ class MainActivity : SimpleActivity() {
         binding.unitTypesPage.root.beVisibleIf(tab == TAB_CONVERTER)
         binding.settingsPage.root.beVisibleIf(tab == TAB_SETTINGS)
         binding.mainToolbar.setTitle(TAB_TITLES[tab])
-        binding.mainTabsHolder.getTabAt(tab)?.takeIf { !it.isSelected }?.select()
+        updateKeyLegend()
+        updateKeyLabels()
         // Viewing another tab does not commit a recalled formula or discard the original draft.
         focusCurrentTab()
-    }
-
-    /** ←/→: the tab next to this one, from the last back to the first and the other way. */
-    private fun switchTab(delta: Int) {
-        showTab(wrapIndex(currentTab, delta, TAB_ICONS.size))
     }
 
     private fun focusCurrentTab(resetConverter: Boolean = true) {
@@ -306,6 +297,7 @@ class MainActivity : SimpleActivity() {
      */
     private fun dispatchOtherTabKey(event: KeyEvent): Boolean {
         val focused = currentFocus
+        if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0 && !isMenuShortcut(event.keyCode)) menuPress.cancel()
         if (okHold.handle(event, focused) || focused?.enclosingPage()?.pageStep(event) == true) {
             return true
         }
@@ -317,8 +309,15 @@ class MainActivity : SimpleActivity() {
                 true
             }
 
-            // no menu on these tabs (as before), the left soft key does the same as Menu
-            KeyEvent.KEYCODE_MENU, KeyEvent.KEYCODE_SOFT_LEFT -> true
+            KeyEvent.KEYCODE_MENU, KeyEvent.KEYCODE_SOFT_LEFT -> {
+                val key = OkKey(event.keyCode, event.deviceId, event.downTime)
+                val isDown = event.action == KeyEvent.ACTION_DOWN
+                if (menuPress.accept(key, isDown, event.action == KeyEvent.ACTION_UP, event.repeatCount, event.isCanceled)) showMenu()
+                true
+            }
+
+            // nothing beside the rows
+            KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT -> true
             else -> super.dispatchKeyEvent(event)
         }
     }
@@ -343,25 +342,23 @@ class MainActivity : SimpleActivity() {
             return binding.symbolPalette.onKey(event)
         }
 
-        if (event.keyCode == KeyEvent.KEYCODE_DPAD_LEFT || event.keyCode == KeyEvent.KEYCODE_DPAD_RIGHT) {
-            if (isFirstDown) switchTab(if (event.keyCode == KeyEvent.KEYCODE_DPAD_LEFT) -1 else 1)
-            return true
-        }
-
         if (currentTab != TAB_CALCULATOR) {
             return dispatchOtherTabKey(event)
         }
 
         val key = OkKey(event.keyCode, event.deviceId, event.downTime)
         if (isFirstDown) {
-            if (key.code != KeyEvent.KEYCODE_STAR) starPress.cancel()
+            if (key.code != KeyEvent.KEYCODE_POUND) poundPress.cancel()
             if (key.code != KeyEvent.KEYCODE_BACK) backPress.cancel()
             if (!isMenuShortcut(key.code)) menuPress.cancel()
         }
 
         // The green Call key is near the digits; it remains an equals shortcut.
         if (isEqualsShortcut(event.keyCode)) {
-            if (equalsPress.accept(key, isDown, isRelease, event.repeatCount, event.isCanceled)) calculate()
+            if (equalsPress.accept(key, isDown, isRelease, event.repeatCount, event.isCanceled)) {
+                binding.keyDiamond.light(KeyDiamond.Key.CENTER)
+                if (isBrowsingHistory) useHistoryEntry() else calculate()
+            }
             return true
         }
         if (isFirstDown) equalsPress.cancel()
@@ -375,24 +372,24 @@ class MainActivity : SimpleActivity() {
                 if (isFirstDown) edit { input.digit(keyCode - KeyEvent.KEYCODE_NUMPAD_0) }
             }
 
-            KeyEvent.KEYCODE_POUND, KeyEvent.KEYCODE_PERIOD, KeyEvent.KEYCODE_COMMA, KeyEvent.KEYCODE_NUMPAD_DOT,
+            KeyEvent.KEYCODE_STAR, KeyEvent.KEYCODE_PERIOD, KeyEvent.KEYCODE_COMMA, KeyEvent.KEYCODE_NUMPAD_DOT,
             KeyEvent.KEYCODE_NUMPAD_COMMA -> {
                 if (isFirstDown) edit { input.decimalPoint() }
             }
 
-            KeyEvent.KEYCODE_STAR -> when (starPress.accept(key, isDown, isRelease, event.repeatCount, event.isCanceled)) {
-                // The palette appears while '*' is held and ignores the corresponding release.
+            KeyEvent.KEYCODE_POUND -> when (poundPress.accept(key, isDown, isRelease, event.repeatCount, event.isCanceled)) {
+                // The palette appears while '#' is held and ignores the corresponding release.
                 Result.HOLD -> showMoreFunctions()
-                Result.TAP -> edit { input.rotateOperator() }
+                Result.TAP -> edit { input.toggleSign() }
                 Result.NONE -> Unit
             }
 
             KeyEvent.KEYCODE_BACK -> when (backPress.accept(key, isDown, isRelease, event.repeatCount, event.isCanceled)) {
                 Result.HOLD -> edit { input.clear() }
-                Result.TAP -> if (input.isEmpty && historyBrowse.snapshot == null) {
-                    finish()
-                } else {
-                    edit { input.backspace() }
+                Result.TAP -> when {
+                    isBrowsingHistory -> leaveHistory()
+                    input.isEmpty -> finish()
+                    else -> edit { input.backspace() }
                 }
                 Result.NONE -> Unit
             }
@@ -401,13 +398,25 @@ class MainActivity : SimpleActivity() {
                 if (isDown) edit { input.backspace() }
             }
 
-            // the right soft key clears the input (AC), like holding Back
+            // the right soft key clears the input (AC), like holding Back; in the history it goes back to the input
             KeyEvent.KEYCODE_SOFT_RIGHT -> {
-                if (isFirstDown) edit { input.clear() }
+                if (isFirstDown) if (isBrowsingHistory) leaveHistory() else edit { input.clear() }
             }
 
-            KeyEvent.KEYCODE_DPAD_UP -> if (isDown) moveInHistory(-1)
-            KeyEvent.KEYCODE_DPAD_DOWN -> if (isDown) moveInHistory(1)
+            KeyEvent.KEYCODE_DPAD_UP -> when {
+                isBrowsingHistory -> if (isDown) moveInHistory(-1)
+                // a calculation can't start with +: the paper tape above opens instead
+                input.isEmpty && historyAdapter.itemCount > 0 -> if (isFirstDown) moveInHistory(-1)
+                else -> if (isFirstDown) arrow(KeyDiamond.Key.UP, ExpressionEvaluator.PLUS)
+            }
+
+            KeyEvent.KEYCODE_DPAD_DOWN -> when {
+                isBrowsingHistory -> if (isDown) moveInHistory(1)
+                else -> if (isFirstDown) arrow(KeyDiamond.Key.DOWN, ExpressionEvaluator.MINUS)
+            }
+
+            KeyEvent.KEYCODE_DPAD_LEFT -> if (isFirstDown) arrow(KeyDiamond.Key.LEFT, ExpressionEvaluator.DIVIDE)
+            KeyEvent.KEYCODE_DPAD_RIGHT -> if (isFirstDown) arrow(KeyDiamond.Key.RIGHT, ExpressionEvaluator.TIMES)
 
             // the Flip 2 has no Menu key, the left soft key opens the menu instead
             KeyEvent.KEYCODE_MENU, KeyEvent.KEYCODE_SOFT_LEFT -> {
@@ -425,8 +434,30 @@ class MainActivity : SimpleActivity() {
         return true
     }
 
+    /** An arrow key types its operator; in the history → and ← go on calculating with the entry shown. */
+    private fun arrow(key: KeyDiamond.Key, operator: Char) {
+        binding.keyDiamond.light(key)
+        edit { input.arrowOperator(operator) }
+    }
+
+    private val isBrowsingHistory get() = historyBrowse.snapshot != null
+
+    /** OK on an entry: its calculation is in the input now, to be changed or computed again. */
+    private fun useHistoryEntry() {
+        stopBrowsingHistory()
+        render()
+    }
+
+    /** Back in the history: what was typed before is there again. */
+    private fun leaveHistory() {
+        input = historyBrowse.leave() ?: return
+        historyAdapter.selectedPosition = RecyclerView.NO_POSITION
+        errorState = null
+        render()
+    }
+
     private fun cancelClockFreePresses() {
-        starPress.cancel()
+        poundPress.cancel()
         backPress.cancel()
     }
 
@@ -442,6 +473,7 @@ class MainActivity : SimpleActivity() {
 
     private fun render() {
         val primary = getProperPrimaryColor()
+        updateKeyLabels()
         // kept right away: the app can be closed without a pause (killed, updated) and opens with it again
         saveInput()
         // a single number (a result) gets smaller rather than broken in two, a long calculation may take two lines
@@ -482,7 +514,7 @@ class MainActivity : SimpleActivity() {
         render()
     }
 
-    /** ↑ older, ↓ newer: the entry's calculation is put in to be changed or computed again with OK. */
+    /** ↑ older, ↓ newer: the entry's calculation shows in the input, OK keeps it there. */
     private fun moveInHistory(step: Int) {
         val target = historyTarget(historyAdapter.itemCount, historyAdapter.selectedPosition, step) ?: return
 
@@ -544,7 +576,7 @@ class MainActivity : SimpleActivity() {
     }
 
     private fun addToHistory(formula: String, result: String) {
-        // the same calculation again (OK on an entry picked with ↑) isn't listed twice in a row
+        // the same calculation again (an entry picked from the history) isn't listed twice in a row
         val newest = historyAdapter.getItem(historyAdapter.itemCount - 1)
         if (newest?.formula == formula && newest.result == result) {
             return
@@ -580,7 +612,7 @@ class MainActivity : SimpleActivity() {
         }
     }
 
-    /** Hold '*': all operators and functions as square tiles laid out like the keypad, picked by digit or OK. */
+    /** Hold '#': all operators and functions as square tiles laid out like the keypad, picked by digit or OK. */
     private fun showMoreFunctions() {
         cancelClockFreePresses()
         val symbols = listOf(
@@ -598,7 +630,12 @@ class MainActivity : SimpleActivity() {
         if (currentTab != TAB_CALCULATOR) {
             showTab(TAB_CALCULATOR)
         }
+        // the bar with the soft keys stays in sight under the palette
+        binding.symbolPalette.layoutParams = (binding.symbolPalette.layoutParams as ViewGroup.MarginLayoutParams).apply {
+            bottomMargin = binding.mainPageHolder.bottom - binding.mainSoftKeys.root.top - binding.mainPageHolder.top
+        }
         binding.symbolPalette.show(symbols) { edit { it.action() } }
+        updateKeyLabels()
     }
 
     /** The result shown after OK, or what the calculation typed so far gives. */
@@ -628,14 +665,17 @@ class MainActivity : SimpleActivity() {
     }
 
     private fun showMenu() {
-        val items = buildList {
-            add(R.string.dpad_more_functions to ::showMoreFunctions)
-            if (currentValue() != null) {
-                add(R.string.dpad_copy_result to ::copyResult)
+        val hasHistory = historyAdapter.itemCount > 0
+        val items = buildList<Pair<Int, () -> Unit>> {
+            if (currentTab == TAB_CALCULATOR) {
+                if (hasHistory && !isBrowsingHistory) add(R.string.dpad_history to { moveInHistory(-1) })
+                add(R.string.dpad_more_functions to ::showMoreFunctions)
+                if (currentValue() != null) add(R.string.dpad_copy_result to ::copyResult)
             }
-            if (historyAdapter.itemCount > 0) {
-                add(R.string.dpad_clear_history to ::clearHistory)
+            TAB_TITLES.forEachIndexed { tab, title ->
+                if (tab != currentTab) add(title to { showTab(tab) })
             }
+            if (currentTab == TAB_CALCULATOR && hasHistory) add(R.string.dpad_clear_history to ::clearHistory)
         }
 
         dpadPopupMenu(binding.mainToolbar).apply {
@@ -662,11 +702,6 @@ class MainActivity : SimpleActivity() {
         private const val ERROR_WAS_RESULT = "was_result"
         private const val HISTORY_DRAFT = "draft"
         private const val HISTORY_DRAFT_RESULT = "draft_is_result"
-        private val TAB_ICONS = listOf(
-            R.drawable.ic_calculator_vector,
-            R.drawable.ic_square_foot_vector,
-            org.fossify.commons.R.drawable.ic_settings_cog_vector
-        )
         private val TAB_TITLES = listOf(
             R.string.app_launcher_name,
             R.string.unit_converter,
@@ -674,6 +709,7 @@ class MainActivity : SimpleActivity() {
         )
 
         private const val MIN_EXPRESSION_TEXT_SIZE = 20f
+        private const val LEGEND_KEY_SIZE = 1.35f
         private const val EMPTY_ALPHA = 0.4f
     }
 }

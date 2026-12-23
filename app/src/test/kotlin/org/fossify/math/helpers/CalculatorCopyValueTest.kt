@@ -7,7 +7,7 @@ import org.junit.Test
 class CalculatorCopyValueTest {
     @Test fun startingMinusIsNotACopyableResult() {
         val input = CalculatorInput()
-        input.rotateOperator()
+        input.arrowOperator(ExpressionEvaluator.MINUS)
         assertNull(input.valueForCopy())
         input.digit(7)
         assertEquals("−7", input.valueForCopy())

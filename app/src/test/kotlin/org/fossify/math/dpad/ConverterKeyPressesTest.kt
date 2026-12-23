@@ -52,7 +52,8 @@ class ConverterKeyPressesTest {
     @Test fun eitherNumericKeypadDecimalKeyUsesTheSharedDecimalPath() {
         assertTrue(isConverterDecimal(KeyEvent.KEYCODE_NUMPAD_COMMA))
         assertTrue(isConverterDecimal(KeyEvent.KEYCODE_NUMPAD_DOT))
-        assertTrue(isConverterDecimal(KeyEvent.KEYCODE_POUND))
+        assertTrue(isConverterDecimal(KeyEvent.KEYCODE_STAR))
+        assertFalse(isConverterDecimal(KeyEvent.KEYCODE_POUND))
         assertTrue(isConverterDecimal(KeyEvent.KEYCODE_COMMA))
         assertFalse(isConverterDecimal(KeyEvent.KEYCODE_NUMPAD_ENTER))
     }

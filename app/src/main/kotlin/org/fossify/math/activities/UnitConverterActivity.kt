@@ -31,12 +31,15 @@ import org.fossify.math.helpers.converters.Converter
 import org.fossify.math.helpers.converters.TemperatureConverter
 import org.fossify.math.helpers.dpadCompactTopBar
 import org.fossify.math.helpers.dpadPopupMenu
+import org.fossify.math.helpers.setLabels
+import org.fossify.math.helpers.updateColors
 import org.fossify.math.views.ConverterView
 
 /**
- * One kind of units. Digits and '#' (decimal point) type the value of the focused row, the other one is computed. ↑/↓
- * pick a unit row, ←/→ change its unit, OK lists all units, '*' swaps the units, hold '*' makes a temperature
- * negative, Back deletes (and closes when nothing is typed), hold Back clears. The left soft key (or Menu) opens the
+ * One kind of units. Digits and '*' (decimal point) type the value of the focused row, the other one is computed. ↑/↓
+ * pick a unit row, ←/→ change its unit, OK lists all units, '#' swaps the units, hold '#' makes a temperature
+ * negative, Back deletes (and closes when nothing is typed), hold Back or the right
+ * soft key clears. The left soft key (or Menu) opens the
  * menu.
  */
 class UnitConverterActivity : SimpleActivity(), ConverterView.OnUnitChangedListener {
@@ -49,7 +52,7 @@ class UnitConverterActivity : SimpleActivity(), ConverterView.OnUnitChangedListe
     private val converterView get() = binding.viewConverter.root
     private lateinit var converter: Converter
 
-    private val starPress = CalculatorKeyPress()
+    private val poundPress = CalculatorKeyPress()
     private val menuPress = MenuPress()
     private val presses = ConverterKeyPresses<View>()
 
@@ -97,7 +100,7 @@ class UnitConverterActivity : SimpleActivity(), ConverterView.OnUnitChangedListe
                 }
             }
         }
-        // the swap arrow between the rows is only a picture here ('*' swaps)
+        // the swap arrow between the rows is only a picture here ('#' swaps)
         binding.viewConverter.swapButton?.apply {
             isFocusable = false
             isClickable = false
@@ -109,6 +112,8 @@ class UnitConverterActivity : SimpleActivity(), ConverterView.OnUnitChangedListe
         setupTopAppBar(binding.unitConverterAppbar, NavigationIcon.None)
         dpadCompactTopBar(binding.unitConverterAppbar, null)
         converterView.updateColors()
+        binding.converterSoftKeys.updateColors()
+        binding.converterSoftKeys.setLabels(R.string.dpad_key_menu, R.string.dpad_key_units, R.string.dpad_key_clear)
         binding.converterKeyHints.setTextColor(getProperTextColor())
         binding.converterKeyHints.beVisibleIf(config.dpadShowKeyHints)
 
@@ -122,7 +127,7 @@ class UnitConverterActivity : SimpleActivity(), ConverterView.OnUnitChangedListe
 
     override fun onPause() {
         presses.cancel()
-        starPress.cancel()
+        poundPress.cancel()
         menuPress.cancel()
         super.onPause()
         screenAwake.pause()
@@ -131,7 +136,7 @@ class UnitConverterActivity : SimpleActivity(), ConverterView.OnUnitChangedListe
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
         if (!hasFocus) {
-            starPress.cancel()
+            poundPress.cancel()
             menuPress.cancel()
             presses.cancel()
         }
@@ -163,7 +168,7 @@ class UnitConverterActivity : SimpleActivity(), ConverterView.OnUnitChangedListe
         val key = OkKey(event.keyCode, event.deviceId, event.downTime)
         if (isFirstDown) {
             presses.firstKeyDown(key.code)
-            if (key.code != KeyEvent.KEYCODE_STAR) starPress.cancel()
+            if (key.code != KeyEvent.KEYCODE_POUND) poundPress.cancel()
             if (!isMenuShortcut(key.code)) menuPress.cancel()
         }
 
@@ -180,7 +185,7 @@ class UnitConverterActivity : SimpleActivity(), ConverterView.OnUnitChangedListe
                 if (isFirstDown) typed { converterView.typeDecimalPoint() }
             }
 
-            key.code == KeyEvent.KEYCODE_STAR -> when (starPress.accept(key, isDown, isRelease, event.repeatCount, event.isCanceled)) {
+            key.code == KeyEvent.KEYCODE_POUND -> when (poundPress.accept(key, isDown, isRelease, event.repeatCount, event.isCanceled)) {
                 Result.HOLD -> if (canBeNegative()) typed { converterView.toggleNegative() } else Unit
                 Result.TAP -> typed { converterView.switch() }
                 Result.NONE -> Unit
@@ -210,6 +215,9 @@ class UnitConverterActivity : SimpleActivity(), ConverterView.OnUnitChangedListe
                     converterView.openUnitList(isTopRowFocused)
                 }
             }
+
+            // like in the calculator
+            key.code == KeyEvent.KEYCODE_SOFT_RIGHT -> if (isFirstDown) typed { converterView.clear() }
 
             // the Flip 2 has no Menu key, the left soft key opens the menu instead
             isMenuShortcut(key.code) -> {

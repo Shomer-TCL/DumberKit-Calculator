@@ -53,6 +53,10 @@
             android:text="@string/dpad_hint_converter"
             android:textSize="@dimen/dpad_hint_text_size" />
 
+        <include
+            android:id="@+id/converter_soft_keys"
+            layout="@layout/view_soft_keys" />
+
     </LinearLayout>
 
 </androidx.coordinatorlayout.widget.CoordinatorLayout>
