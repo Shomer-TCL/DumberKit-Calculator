@@ -164,7 +164,7 @@ class SymbolPalette @JvmOverloads constructor(context: Context, attrs: Attribute
             background = GradientDrawable().apply {
                 cornerRadius = CARD_CORNER_DP * density
                 // a bit lighter than the screen, so the card stands out on a black background too
-                setColor(context.shomerLook().run { if (creamy) card else ColorUtils.blendARGB(page, text, CARD_TINT) })
+                setColor(context.shomerLook().run { if (light) card else ColorUtils.blendARGB(page, text, CARD_TINT) })
             }
         }
 

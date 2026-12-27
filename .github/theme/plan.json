@@ -134,14 +134,15 @@
   {
    "name": "converters",
    "keys": [
+    "BACK",
+    "sleep 1",
     "1",
     "sleep 1",
     "DPAD_DOWN",
     "DPAD_DOWN",
     "DPAD_CENTER",
     "sleep 2"
-   ],
-   "start": "am start -W -f 0x10008000 -n com.shomer.calculator/org.fossify.math.activities.MainActivity"
+   ]
   },
   {
    "name": "converters-2",

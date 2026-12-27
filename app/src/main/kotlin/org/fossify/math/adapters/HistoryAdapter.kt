@@ -46,9 +46,10 @@ class HistoryAdapter : RecyclerView.Adapter<HistoryAdapter.ViewHolder>() {
             val look = context.shomerLook()
             val isSelected = position == selectedPosition
             val textColor = if (isSelected) look.focusText else look.text
-            val primary = if (isSelected) look.match else look.accent
+            val primary = if (isSelected) look.focusText else if (look.light) look.match else look.accent
             historyFormula.setTextColor(textColor)
             historyResult.setTextColor(textColor)
+            historyFormula.alpha = if (isSelected) 1f else if (look.light) 0.85f else 0.7f
             historyFormula.text = ExpressionDisplay.format(item.formula, primary)
             historyResult.text = "= ${ExpressionDisplay.format(item.result)}"
             root.background = if (isSelected) context.dpadSelected() else null

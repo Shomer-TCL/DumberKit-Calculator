@@ -18,6 +18,7 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import java.util.concurrent.atomic.AtomicLong
 import me.grantland.widget.AutofitHelper
+import org.fossify.math.theme.shomerLook
 import org.fossify.math.theme.ShomerRecolored
 import org.fossify.commons.dialogs.ConfirmationDialog
 import org.fossify.commons.extensions.appLaunched
@@ -492,7 +493,7 @@ class MainActivity : SimpleActivity(), ShomerRecolored {
         expressionAutofit.setMaxLines(if (input.hasOperation()) 2 else 1)
         if (input.isEmpty) {
             binding.expression.text = "0"
-            binding.expression.alpha = EMPTY_ALPHA
+            binding.expression.alpha = if (shomerLook().light) EMPTY_ALPHA_ON_LIGHT else EMPTY_ALPHA
         } else {
             binding.expression.text = ExpressionDisplay.format(input.expression, primary)
             binding.expression.alpha = 1f
@@ -723,5 +724,6 @@ class MainActivity : SimpleActivity(), ShomerRecolored {
         private const val MIN_EXPRESSION_TEXT_SIZE = 20f
         private const val LEGEND_KEY_SIZE = 1.35f
         private const val EMPTY_ALPHA = 0.4f
+        private const val EMPTY_ALPHA_ON_LIGHT = 0.65f
     }
 }
