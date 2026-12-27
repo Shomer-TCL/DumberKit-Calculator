@@ -32,8 +32,12 @@ import org.fossify.math.helpers.NumberFormatHelper
 import org.fossify.math.helpers.TOP_UNIT
 import org.fossify.math.helpers.converters.Converter
 import org.fossify.math.helpers.converters.TemperatureConverter
+import org.fossify.math.theme.shomerLook
 import java.math.BigDecimal
 import kotlin.reflect.KMutableProperty0
+
+/** The unit's name is read on this tint, also inside the focused row. */
+private const val SYMBOL_ALPHA_ON_LIGHT = 0x33
 
 class ConverterView @JvmOverloads constructor(
     context: Context, attrs: AttributeSet? = null
@@ -143,7 +147,7 @@ class ConverterView @JvmOverloads constructor(
                 org.fossify.commons.R.dimen.rounded_corner_radius_big
             )
             it.background = drawable
-            it.background?.alpha = MEDIUM_ALPHA_INT
+            it.background?.alpha = if (context.shomerLook().light) SYMBOL_ALPHA_ON_LIGHT else MEDIUM_ALPHA_INT
         }
     }
 

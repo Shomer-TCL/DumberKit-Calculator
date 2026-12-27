@@ -142,8 +142,8 @@ class SymbolPalette @JvmOverloads constructor(context: Context, attrs: Attribute
         val density = resources.displayMetrics.density
         tile.background = if (isSelected) context.dpadSelected() else GradientDrawable().apply {
             cornerRadius = TILE_CORNER_DP * density
-            setColor(ColorUtils.setAlphaComponent(look.text, TILE_FILL_ALPHA))
-            setStroke(density.toInt().coerceAtLeast(1), ColorUtils.setAlphaComponent(look.text, TILE_STROKE_ALPHA))
+            setColor(if (look.light) look.chip else ColorUtils.setAlphaComponent(look.text, TILE_FILL_ALPHA))
+            setStroke(density.toInt().coerceAtLeast(1), if (look.light) TILE_STROKE_ON_LIGHT else ColorUtils.setAlphaComponent(look.text, TILE_STROKE_ALPHA))
         }
         val texts = (tile as ViewGroup)
         (texts.getChildAt(0) as TextView).setTextColor(if (isSelected) look.focusText else look.accent)
@@ -214,6 +214,7 @@ class SymbolPalette @JvmOverloads constructor(context: Context, attrs: Attribute
         private const val TILE_CORNER_DP = 10f
         private const val TILE_FILL_ALPHA = 0x14
         private const val TILE_STROKE_ALPHA = 0x40
+        private const val TILE_STROKE_ON_LIGHT = 0xFF9DB6D3.toInt()
         private const val SYMBOL_TEXT_SP = 30f
         private const val DIGIT_TEXT_SP = 11f
         private const val DIGIT_ALPHA = 0.7f

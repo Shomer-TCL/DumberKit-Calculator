@@ -12,6 +12,7 @@ import org.fossify.commons.extensions.getContrastColor
 import org.fossify.commons.extensions.getProperPrimaryColor
 import org.fossify.commons.extensions.getProperTextColor
 import org.fossify.math.R
+import org.fossify.math.theme.shomerLook
 
 /**
  * The phone's D-pad as a small diamond, like on the Phone app's call screen: at each corner the operator its arrow key
@@ -70,7 +71,7 @@ class KeyDiamond @JvmOverloads constructor(context: Context, attrs: AttributeSet
             close()
         }
         fill.pathEffect = CornerPathEffect(size * CORNER)
-        fill.color = ColorUtils.setAlphaComponent(textColor, FILL_ALPHA)
+        fill.color = context.shomerLook().run { if (light) bar else ColorUtils.setAlphaComponent(textColor, FILL_ALPHA) }
         canvas.drawPath(outline, fill)
         fill.pathEffect = null
 
