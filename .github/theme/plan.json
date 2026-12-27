@@ -1,0 +1,244 @@
+{
+ "setup": [],
+ "screens": [
+  {
+   "name": "calc",
+   "start": "am start -W -f 0x10008000 -n com.shomer.calculator/org.fossify.math.activities.MainActivity",
+   "keys": [
+    "sleep 1"
+   ]
+  },
+  {
+   "name": "typed",
+   "keys": [
+    "8",
+    "9",
+    "DPAD_UP",
+    "10",
+    "sleep 1"
+   ]
+  },
+  {
+   "name": "switched",
+   "keys": [
+    "sh:if [ \"$(settings get secure ui_night_mode)\" = 2 ]; then cmd uimode night no; else cmd uimode night yes; fi",
+    "sleep 3"
+   ]
+  },
+  {
+   "name": "result",
+   "keys": [
+    "DPAD_CENTER",
+    "sleep 1",
+    "sh:if [ \"$(settings get secure ui_night_mode)\" = 2 ]; then cmd uimode night no; else cmd uimode night yes; fi",
+    "sleep 3"
+   ]
+  },
+  {
+   "name": "error",
+   "keys": [
+    "BACK",
+    "2",
+    "8",
+    "DPAD_LEFT",
+    "7",
+    "DPAD_CENTER",
+    "sleep 1"
+   ]
+  },
+  {
+   "name": "more",
+   "keys": [
+    "2",
+    "12",
+    "DPAD_RIGHT",
+    "13",
+    "DPAD_CENTER",
+    "sleep 1",
+    "2",
+    "sleep 1"
+   ]
+  },
+  {
+   "name": "history-picked",
+   "keys": [
+    "DPAD_UP",
+    "sleep 1"
+   ]
+  },
+  {
+   "name": "history-picked-2",
+   "keys": [
+    "DPAD_UP",
+    "sleep 1"
+   ]
+  },
+  {
+   "name": "palette",
+   "keys": [
+    "BACK",
+    "sh:input keyevent --longpress KEYCODE_POUND",
+    "sleep 1"
+   ]
+  },
+  {
+   "name": "palette-2",
+   "keys": [
+    "DPAD_RIGHT",
+    "DPAD_DOWN"
+   ]
+  },
+  {
+   "name": "palette-switched",
+   "keys": [
+    "sh:if [ \"$(settings get secure ui_night_mode)\" = 2 ]; then cmd uimode night no; else cmd uimode night yes; fi",
+    "sleep 3"
+   ]
+  },
+  {
+   "name": "palette-back",
+   "keys": [
+    "sh:if [ \"$(settings get secure ui_night_mode)\" = 2 ]; then cmd uimode night no; else cmd uimode night yes; fi",
+    "sleep 3"
+   ]
+  },
+  {
+   "name": "menu",
+   "keys": [
+    "BACK",
+    "sleep 1",
+    "1",
+    "sleep 1"
+   ]
+  },
+  {
+   "name": "menu-2",
+   "keys": [
+    "DPAD_DOWN"
+   ]
+  },
+  {
+   "name": "menu-switched",
+   "keys": [
+    "sh:if [ \"$(settings get secure ui_night_mode)\" = 2 ]; then cmd uimode night no; else cmd uimode night yes; fi",
+    "sleep 3"
+   ]
+  },
+  {
+   "name": "menu-gone",
+   "keys": [
+    "sh:if [ \"$(settings get secure ui_night_mode)\" = 2 ]; then cmd uimode night no; else cmd uimode night yes; fi",
+    "sleep 3"
+   ]
+  },
+  {
+   "name": "converters",
+   "keys": [
+    "1",
+    "sleep 1",
+    "DPAD_DOWN",
+    "DPAD_DOWN",
+    "DPAD_CENTER",
+    "sleep 2"
+   ],
+   "start": "am start -W -f 0x10008000 -n com.shomer.calculator/org.fossify.math.activities.MainActivity"
+  },
+  {
+   "name": "converters-2",
+   "keys": [
+    "DPAD_DOWN",
+    "DPAD_DOWN",
+    "DPAD_DOWN"
+   ]
+  },
+  {
+   "name": "converters-switched",
+   "keys": [
+    "sh:if [ \"$(settings get secure ui_night_mode)\" = 2 ]; then cmd uimode night no; else cmd uimode night yes; fi",
+    "sleep 3"
+   ]
+  },
+  {
+   "name": "converter",
+   "keys": [
+    "sh:if [ \"$(settings get secure ui_night_mode)\" = 2 ]; then cmd uimode night no; else cmd uimode night yes; fi",
+    "sleep 3",
+    "DPAD_CENTER",
+    "sleep 2"
+   ]
+  },
+  {
+   "name": "converter-typed",
+   "keys": [
+    "8",
+    "12"
+   ]
+  },
+  {
+   "name": "converter-switched",
+   "keys": [
+    "sh:if [ \"$(settings get secure ui_night_mode)\" = 2 ]; then cmd uimode night no; else cmd uimode night yes; fi",
+    "sleep 3"
+   ]
+  },
+  {
+   "name": "converter-menu",
+   "keys": [
+    "sh:if [ \"$(settings get secure ui_night_mode)\" = 2 ]; then cmd uimode night no; else cmd uimode night yes; fi",
+    "sleep 3",
+    "1",
+    "sleep 1"
+   ]
+  },
+  {
+   "name": "converter-units",
+   "keys": [
+    "BACK",
+    "DPAD_CENTER",
+    "sleep 1",
+    "DPAD_DOWN"
+   ]
+  },
+  {
+   "name": "settings",
+   "start": "am start -W -f 0x10008000 -n com.shomer.calculator/org.fossify.math.activities.MainActivity",
+   "keys": [
+    "1",
+    "sleep 1",
+    "DPAD_DOWN",
+    "DPAD_DOWN",
+    "DPAD_DOWN",
+    "DPAD_CENTER",
+    "sleep 2"
+   ]
+  },
+  {
+   "name": "settings-2",
+   "keys": [
+    "DPAD_DOWN",
+    "DPAD_DOWN"
+   ]
+  },
+  {
+   "name": "settings-3",
+   "keys": [
+    "DPAD_DOWN",
+    "DPAD_DOWN"
+   ]
+  },
+  {
+   "name": "theme",
+   "start": "am start -W -f 0x10008000 -n com.shomer.calculator/org.fossify.commons.activities.CustomizationActivity",
+   "keys": [
+    "sleep 1"
+   ]
+  },
+  {
+   "name": "theme-list",
+   "keys": [
+    "DPAD_CENTER",
+    "sleep 1"
+   ]
+  }
+ ]
+}

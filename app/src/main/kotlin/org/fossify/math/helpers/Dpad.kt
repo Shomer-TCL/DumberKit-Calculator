@@ -5,43 +5,39 @@ import android.graphics.Color
 import android.view.ContextThemeWrapper
 import androidx.appcompat.widget.PopupMenu
 import androidx.core.widget.NestedScrollView
+import org.fossify.math.theme.ShomerRing
+import org.fossify.math.theme.shomerLook
 import org.fossify.commons.activities.BaseSimpleActivity
 import org.fossify.commons.extensions.getColoredMaterialStatusBarColor
 import org.fossify.commons.extensions.getContrastColor
 import org.fossify.commons.views.MyAppBarLayout
 import org.fossify.commons.extensions.getProperBackgroundColor
-import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
-import android.graphics.drawable.StateListDrawable
 import android.view.View
-import androidx.core.graphics.ColorUtils
-import org.fossify.commons.extensions.getProperPrimaryColor
+import androidx.core.content.ContextCompat
 import org.fossify.math.R
 
 /**
  * Helpers for keypad / D-pad phones (Qin F21, Dumber Mini, Doov R77 Pro…).
  */
 
-/** Clearly visible highlight for the focused item, used as a View foreground. */
-fun Context.dpadFocusForeground(): Drawable {
-    return StateListDrawable().apply {
-        addState(intArrayOf(android.R.attr.state_focused), dpadHighlight())
-        addState(intArrayOf(), ColorDrawable(0))
-    }
-}
+/** Ring of the focused item; its fill and lettering come from theme/ShomerTheme.kt. */
+fun Context.dpadFocusForeground(): Drawable = ShomerRing(this)
 
-/** The highlight frame itself, also for items marked by the app rather than focused (the history entry on ↑/↓). */
-fun Context.dpadHighlight(): Drawable {
-    val primary = getProperPrimaryColor()
-    val strokeWidth = (2 * resources.displayMetrics.density).toInt().coerceAtLeast(2)
+/** The same look for an item marked by the app rather than focused (the history entry on ↑/↓, a symbol): its background. */
+fun Context.dpadSelected(): Drawable {
+    val look = shomerLook()
     return GradientDrawable().apply {
-        // Shomer modern focus: a lighter blue-tinted fill and a 2dp accent outline
-        setColor(ColorUtils.setAlphaComponent(primary, 0x30))
-        setStroke(strokeWidth, primary)
+        setColor(look.focusFill)
+        setStroke((2 * resources.displayMetrics.density).toInt().coerceAtLeast(2), look.accent)
         cornerRadius = 10 * resources.displayMetrics.density
     }
 }
+
+fun Context.dpadSaveGreen() = ContextCompat.getColor(this, if (isDpadDarkTheme()) R.color.dpad_save_green else R.color.dpad_save_green_on_light)
+
+fun Context.dpadCancelRed() = ContextCompat.getColor(this, if (isDpadDarkTheme()) R.color.dpad_cancel_red else R.color.dpad_cancel_red_on_light)
 
 fun View.applyDpadFocusHighlight() {
     foreground = context.dpadFocusForeground()
@@ -51,7 +47,9 @@ fun View.applyDpadFocusHighlight() {
 /** Light or dark theme for popups/dialogs, following the app's background color (or Material You). */
 fun Context.isDpadDarkTheme(): Boolean = getProperBackgroundColor().getContrastColor() == Color.WHITE
 
-fun Context.dpadPopupTheme(): Int = if (isDpadDarkTheme()) R.style.DpadPopupOverlay_Dark else R.style.DpadPopupOverlay_Light
+fun Context.dpadPopupTheme(): Int = if (shomerLook().shomer) {
+    if (shomerLook().creamy) R.style.ThemeOverlay_Shomer_Light else R.style.ThemeOverlay_Shomer_Dark
+} else if (isDpadDarkTheme()) R.style.DpadPopupOverlay_Dark else R.style.DpadPopupOverlay_Light
 
 /** A popup menu matching the app's light/dark colors (the plain one is always dark). */
 fun Context.dpadPopupMenu(anchor: View) = PopupMenu(ContextThemeWrapper(this, dpadPopupTheme()), anchor)

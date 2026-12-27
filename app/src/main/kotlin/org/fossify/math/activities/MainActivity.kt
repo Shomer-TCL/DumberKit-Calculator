@@ -14,11 +14,11 @@ import android.text.style.StyleSpan
 import android.util.TypedValue
 import android.view.KeyEvent
 import android.view.ViewGroup
-import androidx.core.content.ContextCompat
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import java.util.concurrent.atomic.AtomicLong
 import me.grantland.widget.AutofitHelper
+import org.fossify.math.theme.ShomerRecolored
 import org.fossify.commons.dialogs.ConfirmationDialog
 import org.fossify.commons.extensions.appLaunched
 import org.fossify.commons.extensions.copyToClipboard
@@ -39,6 +39,7 @@ import org.fossify.math.views.KeyDiamond
 import org.fossify.math.views.SymbolPalette
 import org.fossify.math.extensions.calculatorDB
 import org.fossify.math.extensions.config
+import org.fossify.math.helpers.dpadCancelRed
 import org.fossify.math.helpers.ScreenAwake
 import org.fossify.math.helpers.setCalculatorKeepScreenOn
 import org.fossify.math.helpers.CalculatorHistoryBrowse
@@ -78,7 +79,7 @@ import org.fossify.math.pages.UnitTypesPage
  * or with ↑ while nothing is typed; ↑/↓ then go through it, OK takes the entry and Back returns to what was typed.
  * In the converter and the settings Back returns to the calculator.
  */
-class MainActivity : SimpleActivity() {
+class MainActivity : SimpleActivity(), ShomerRecolored {
     private val screenAwake = ScreenAwake { window.setCalculatorKeepScreenOn(it) }
     private val binding by viewBinding(ActivityMainBinding::inflate)
     private val historyAdapter = HistoryAdapter()
@@ -162,6 +163,21 @@ class MainActivity : SimpleActivity() {
     override fun onResume() {
         super.onResume()
         if (!CalculatorDatabase.ownsHistory(historyOwner)) historyOwner = CalculatorDatabase.claimHistoryOwner()
+        updateColors()
+        focusCurrentTab(resetConverter = false)
+
+        screenAwake.resume(config.preventPhoneFromSleeping)
+        render()
+    }
+
+    /** The phone went from light to dark or back: what is typed, the history and the place in a list stay as they are. */
+    override fun onShomerLookChanged() {
+        updateColors()
+        binding.symbolPalette.updateColors()
+        render()
+    }
+
+    private fun updateColors() {
         setupTopAppBar(binding.mainAppbar, NavigationIcon.None)
         dpadCompactTopBar(binding.mainAppbar, null)
         updateTextColors(binding.mainHolder)
@@ -174,10 +190,6 @@ class MainActivity : SimpleActivity() {
         settingsPage.refresh()
         binding.mainSoftKeys.updateColors()
         updateKeyLegend()
-        focusCurrentTab(resetConverter = false)
-
-        screenAwake.resume(config.preventPhoneFromSleeping)
-        render()
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
@@ -496,7 +508,7 @@ class MainActivity : SimpleActivity() {
         }
         binding.preview.beVisibleIf(error != null)
         binding.preview.text = error?.let { getString(it) }.orEmpty()
-        binding.preview.setTextColor(ContextCompat.getColor(this, R.color.dpad_cancel_red))
+        binding.preview.setTextColor(dpadCancelRed())
     }
 
     private fun calculate() {

@@ -43,7 +43,7 @@
             android:id="@+id/converter_key_hints"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:alpha="0.6"
+            android:alpha="0.75"
             android:gravity="center"
             android:maxLines="2"
             android:paddingStart="@dimen/small_margin"

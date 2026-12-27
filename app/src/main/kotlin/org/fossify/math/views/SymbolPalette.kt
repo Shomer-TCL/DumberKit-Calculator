@@ -8,19 +8,18 @@ import android.util.AttributeSet
 import android.view.Gravity
 import android.view.KeyEvent
 import android.view.View
+import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.GridLayout
 import android.widget.TextView
 import androidx.core.graphics.ColorUtils
+import org.fossify.math.theme.shomerLook
 import org.fossify.commons.extensions.beGone
 import org.fossify.commons.extensions.beVisible
-import org.fossify.commons.extensions.getProperBackgroundColor
-import org.fossify.commons.extensions.getProperPrimaryColor
-import org.fossify.commons.extensions.getProperTextColor
 import org.fossify.math.R
 import org.fossify.math.dpad.OkKey
 import org.fossify.math.dpad.PalettePress
-import org.fossify.math.helpers.dpadHighlight
+import org.fossify.math.helpers.dpadSelected
 import org.fossify.math.helpers.symbolPaletteDigit
 
 /**
@@ -124,9 +123,31 @@ class SymbolPalette @JvmOverloads constructor(context: Context, attrs: Attribute
     }
 
     private fun select(index: Int) {
-        tiles.getOrNull(selected)?.foreground = null
+        tiles.getOrNull(selected)?.let { paint(it, false) }
         selected = index
-        tiles.getOrNull(selected)?.foreground = context.dpadHighlight()
+        tiles.getOrNull(selected)?.let { paint(it, true) }
+    }
+
+    /** The app's colors changed while the palette is open: the same symbols in the new ones. */
+    fun updateColors() {
+        if (isShowing) {
+            val index = selected
+            build()
+            select(index)
+        }
+    }
+
+    private fun paint(tile: View, isSelected: Boolean) {
+        val look = context.shomerLook()
+        val density = resources.displayMetrics.density
+        tile.background = if (isSelected) context.dpadSelected() else GradientDrawable().apply {
+            cornerRadius = TILE_CORNER_DP * density
+            setColor(ColorUtils.setAlphaComponent(look.text, TILE_FILL_ALPHA))
+            setStroke(density.toInt().coerceAtLeast(1), ColorUtils.setAlphaComponent(look.text, TILE_STROKE_ALPHA))
+        }
+        val texts = (tile as ViewGroup)
+        (texts.getChildAt(0) as TextView).setTextColor(if (isSelected) look.focusText else look.accent)
+        (texts.getChildAt(1) as TextView).setTextColor(if (isSelected) look.focusText else look.text)
     }
 
     private fun build() {
@@ -143,7 +164,7 @@ class SymbolPalette @JvmOverloads constructor(context: Context, attrs: Attribute
             background = GradientDrawable().apply {
                 cornerRadius = CARD_CORNER_DP * density
                 // a bit lighter than the screen, so the card stands out on a black background too
-                setColor(ColorUtils.blendARGB(context.getProperBackgroundColor(), context.getProperTextColor(), CARD_TINT))
+                setColor(context.shomerLook().run { if (creamy) card else ColorUtils.blendARGB(page, text, CARD_TINT) })
             }
         }
 
@@ -162,21 +183,13 @@ class SymbolPalette @JvmOverloads constructor(context: Context, attrs: Attribute
     private fun createTile(symbol: Symbol): View {
         val size = resources.getDimensionPixelSize(R.dimen.dpad_palette_tile_size)
         val density = resources.displayMetrics.density
-        val textColor = context.getProperTextColor()
 
         return FrameLayout(context).apply {
             minimumWidth = size
             minimumHeight = size
-            background = GradientDrawable().apply {
-                cornerRadius = TILE_CORNER_DP * density
-                setColor(ColorUtils.setAlphaComponent(textColor, TILE_FILL_ALPHA))
-                setStroke(density.toInt().coerceAtLeast(1), ColorUtils.setAlphaComponent(textColor, TILE_STROKE_ALPHA))
-            }
-
             addView(TextView(context).apply {
                 text = symbol.label
                 textSize = SYMBOL_TEXT_SP
-                setTextColor(context.getProperPrimaryColor())
                 gravity = Gravity.CENTER
             }, LayoutParams(size, size))
 
@@ -184,11 +197,11 @@ class SymbolPalette @JvmOverloads constructor(context: Context, attrs: Attribute
                 text = symbol.key.toString()
                 textSize = DIGIT_TEXT_SP
                 setTypeface(typeface, Typeface.BOLD)
-                setTextColor(textColor)
                 alpha = DIGIT_ALPHA
                 val padding = (DIGIT_PADDING_DP * density).toInt()
                 setPadding(padding, padding / 2, padding, padding)
             }, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.START))
+            paint(this, false)
         }
     }
 
@@ -203,7 +216,7 @@ class SymbolPalette @JvmOverloads constructor(context: Context, attrs: Attribute
         private const val TILE_STROKE_ALPHA = 0x40
         private const val SYMBOL_TEXT_SP = 30f
         private const val DIGIT_TEXT_SP = 11f
-        private const val DIGIT_ALPHA = 0.55f
+        private const val DIGIT_ALPHA = 0.7f
         private const val DIGIT_PADDING_DP = 6f
     }
 }

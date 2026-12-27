@@ -5,6 +5,7 @@ import android.content.Intent
 import android.os.Bundle
 import android.view.KeyEvent
 import android.view.View
+import org.fossify.math.theme.ShomerRecolored
 import org.fossify.commons.extensions.beVisibleIf
 import org.fossify.commons.extensions.getProperTextColor
 import org.fossify.commons.extensions.performHapticFeedback
@@ -42,7 +43,7 @@ import org.fossify.math.views.ConverterView
  * soft key clears. The left soft key (or Menu) opens the
  * menu.
  */
-class UnitConverterActivity : SimpleActivity(), ConverterView.OnUnitChangedListener {
+class UnitConverterActivity : SimpleActivity(), ConverterView.OnUnitChangedListener, ShomerRecolored {
     companion object {
         const val EXTRA_CONVERTER_ID = "converter_id"
     }
@@ -109,12 +110,8 @@ class UnitConverterActivity : SimpleActivity(), ConverterView.OnUnitChangedListe
 
     override fun onResume() {
         super.onResume()
-        setupTopAppBar(binding.unitConverterAppbar, NavigationIcon.None)
-        dpadCompactTopBar(binding.unitConverterAppbar, null)
-        converterView.updateColors()
-        binding.converterSoftKeys.updateColors()
+        updateColors()
         binding.converterSoftKeys.setLabels(R.string.dpad_key_menu, R.string.dpad_key_units, R.string.dpad_key_clear)
-        binding.converterKeyHints.setTextColor(getProperTextColor())
         binding.converterKeyHints.beVisibleIf(config.dpadShowKeyHints)
 
         screenAwake.resume(config.preventPhoneFromSleeping)
@@ -123,6 +120,16 @@ class UnitConverterActivity : SimpleActivity(), ConverterView.OnUnitChangedListe
         if (focused != converterView.topUnitRow && focused != converterView.bottomUnitRow) {
             converterView.topUnitRow.requestFocusFromTouch()
         }
+    }
+
+    override fun onShomerLookChanged() = updateColors()
+
+    private fun updateColors() {
+        setupTopAppBar(binding.unitConverterAppbar, NavigationIcon.None)
+        dpadCompactTopBar(binding.unitConverterAppbar, null)
+        converterView.updateColors()
+        binding.converterSoftKeys.updateColors()
+        binding.converterKeyHints.setTextColor(getProperTextColor())
     }
 
     override fun onPause() {

@@ -12,6 +12,7 @@ import android.widget.TextView
 import androidx.core.content.ContextCompat
 import androidx.core.widget.NestedScrollView
 import com.google.android.material.appbar.MaterialToolbar
+import org.fossify.math.theme.ShomerTheme
 import org.fossify.commons.FossifyApp
 import org.fossify.commons.activities.CustomizationActivity
 import org.fossify.commons.extensions.applyColorFilter
@@ -24,9 +25,10 @@ import org.fossify.commons.helpers.PREFS_KEY
 import org.fossify.commons.helpers.SIDELOADING_FALSE
 import org.fossify.commons.views.MyAppBarLayout
 import org.fossify.math.helpers.applyDpadFocusHighlight
+import org.fossify.math.helpers.dpadCancelRed
 import org.fossify.math.helpers.dpadCompactTopBar
+import org.fossify.math.helpers.dpadSaveGreen
 import org.fossify.math.helpers.ignoreTouches
-import org.fossify.math.helpers.keepIconColorWithThemes
 import org.fossify.math.helpers.removeModdedAppWarning
 
 private const val BLUE_ICON_SET = "dumberkit_blue_icon"
@@ -45,6 +47,7 @@ class App : FossifyApp() {
         migrateRenamedIconAliases()
         useSystemThemeByDefault()
         dropOldDefaultColors()
+        ShomerTheme.install(this)
         // Commons calls any build without one of its unused images (removed by the release shrinker) a "fake version"
         // and sends people to its website; this app is built from its own source on purpose
         baseConfig.appSideloadingStatus = SIDELOADING_FALSE
@@ -65,10 +68,6 @@ class App : FossifyApp() {
             }
 
             override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) {
-                // runs inside the screen's own onCreate, before it sets up its themes
-                if (activity is CustomizationActivity) {
-                    activity.keepIconColorWithThemes()
-                }
             }
             override fun onActivityStarted(activity: Activity) {
                 // shown by Commons in the screen's onCreate, see ModdedAppWarning.kt
@@ -116,14 +115,14 @@ class App : FossifyApp() {
             holder.viewTreeObserver.addOnPreDrawListener {
                 val color = themeLabel?.currentTextColor
                 if (color != null) {
-                    labels.filter { it.currentTextColor != color }.forEach { it.setTextColor(color) }
+                    labels.filter { (it.parent as? View)?.isFocused != true && it.currentTextColor != color }.forEach { it.setTextColor(color) }
                 }
                 true
             }
         }
 
-        holder.findViewById<ImageView>(R.id.dpad_save_row_icon)?.applyColorFilter(ContextCompat.getColor(activity, R.color.dpad_save_green))
-        holder.findViewById<ImageView>(R.id.dpad_cancel_row_icon)?.applyColorFilter(ContextCompat.getColor(activity, R.color.dpad_cancel_red))
+        holder.findViewById<ImageView>(R.id.dpad_save_row_icon)?.applyColorFilter(activity.dpadSaveGreen())
+        holder.findViewById<ImageView>(R.id.dpad_cancel_row_icon)?.applyColorFilter(activity.dpadCancelRed())
     }
 
     private fun prepareForKeys(activity: Activity) {

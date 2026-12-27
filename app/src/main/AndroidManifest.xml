@@ -35,10 +35,12 @@
 
         <activity
             android:name="org.fossify.math.activities.MainActivity"
+            android:configChanges="uiMode"
             android:exported="false" />
 
         <activity
             android:name="org.fossify.math.activities.UnitConverterActivity"
+            android:configChanges="uiMode"
             android:exported="false" />
 
 

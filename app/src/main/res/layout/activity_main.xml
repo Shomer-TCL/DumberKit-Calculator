@@ -61,7 +61,7 @@
             android:layout_width="match_parent"
             android:layout_height="0dp"
             android:layout_weight="1"
-            android:alpha="0.6"
+            android:alpha="0.75"
             android:gravity="center"
             android:padding="@dimen/activity_margin"
             android:text="@string/dpad_calculator_empty"

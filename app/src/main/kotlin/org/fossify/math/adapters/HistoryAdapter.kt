@@ -4,11 +4,10 @@ import android.annotation.SuppressLint
 import android.view.LayoutInflater
 import android.view.ViewGroup
 import androidx.recyclerview.widget.RecyclerView
-import org.fossify.commons.extensions.getProperPrimaryColor
-import org.fossify.commons.extensions.getProperTextColor
+import org.fossify.math.theme.shomerLook
 import org.fossify.math.databinding.ItemHistoryBinding
 import org.fossify.math.helpers.ExpressionDisplay
-import org.fossify.math.helpers.dpadHighlight
+import org.fossify.math.helpers.dpadSelected
 import org.fossify.math.models.History
 
 /** The calculations, oldest first; the one picked with ↑/↓ is framed (the list itself never takes the focus). */
@@ -44,13 +43,15 @@ class HistoryAdapter : RecyclerView.Adapter<HistoryAdapter.ViewHolder>() {
         val item = items[position]
         holder.binding.apply {
             val context = root.context
-            val textColor = context.getProperTextColor()
-            val primary = context.getProperPrimaryColor()
+            val look = context.shomerLook()
+            val isSelected = position == selectedPosition
+            val textColor = if (isSelected) look.focusText else look.text
+            val primary = if (isSelected) look.match else look.accent
             historyFormula.setTextColor(textColor)
             historyResult.setTextColor(textColor)
             historyFormula.text = ExpressionDisplay.format(item.formula, primary)
             historyResult.text = "= ${ExpressionDisplay.format(item.result)}"
-            root.foreground = if (position == selectedPosition) context.dpadHighlight() else null
+            root.background = if (isSelected) context.dpadSelected() else null
         }
     }
 
